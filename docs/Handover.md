@@ -15,10 +15,14 @@ The complete app in Python and TypeScript, its tests, an import for old data, an
 
 | Goal | You provide | Then |
 | --- | --- | --- |
-| Prove live extraction (C2) | A Gemini key, after checking in Google AI Studio that its project is on the free tier with quota for `gemini-3.5-flash-lite` | Run the [live check](Verification.md#when-a-key-is-available) |
 | Hand in (H1) | A decision on who may see the repository | In GitHub, open Settings, then Collaborators, and invite the evaluator with read access. They need a GitHub account. Nobody has been invited. For the live site, send the address and the login separately |
 
-**To turn on live extraction on the server,** add the key and the confirmation to `/etc/reworks/app.env`, then run `sudo systemctl restart reworks`.
+**Live extraction is on,** with the owner's Gemini key. To change the key, edit `/etc/reworks/app.env` on the server, then run `sudo systemctl restart reworks`.
+
+**Two limits found with the real model,** both described under [Live extraction](Verification.md#live-extraction):
+
+- Batches of more than about 15 rows can be cut short by the free tier's limit per minute.
+- A repeat blocker is missed when its text contains a day count that changes, such as "(day 3)" and then "(day 4)".
 
 **Optional:** a D1 export of the old database and the old user ID whose batches should move. Without them the new app starts empty, and the old data stays where it is.
 

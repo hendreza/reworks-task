@@ -4,7 +4,7 @@ Paste or upload contractors' end-of-day updates. An LLM turns each one into a ch
 
 Python (FastAPI) backend, TypeScript (React) frontend, SQLite storage, and a small AWS Lightsail deployment without a domain.
 
-**Status, 21 December 2026:** live on AWS at https://52.0.193.122 behind a password, until 31 December 2026. No real LLM has been called yet, so only sample mode works there. [Verification](docs/Verification.md) lists each requirement with its evidence. [Watch the three-minute recording](docs/demo.mp4) (local run; the LLM in it is simulated).
+**Status, 21 December 2026:** live on AWS at https://52.0.193.122 behind a password, until 31 December 2026. Live extraction with Gemini's free tier works there. [Verification](docs/Verification.md) lists each requirement with its evidence. [Watch the three-minute recording](docs/demo.mp4) (local run; the LLM in it is simulated).
 
 [App brief](docs/App_Brief.md) · [Scope lock](docs/Scope_Lock.md) · [Security](docs/Security_Document.md) · [Verification](docs/Verification.md) · [Handover](docs/Handover.md) · [Deploy and operate](deploy/README.md)
 
@@ -50,6 +50,8 @@ The two never mix. Live extraction never falls back to sample results, another m
 3. In `backend/.env` set `GEMINI_API_KEY`, and set `GEMINI_FREE_TIER_CONFIRMED=true`. Restart the API.
 
 The confirmation is your statement. The app cannot check Google's billing: if billing is later linked to the project, the same model can cost money. Google may use free-tier inputs to improve its products, so read its [terms and pricing](https://ai.google.dev/gemini-api/docs/pricing) before sending real contractor or client information.
+
+Google also limits free requests per minute. On 21 December 2026 a 20-row batch was stopped after 18 rows; the saved rows stayed and the rest were flagged. Import about 15 rows at a time and wait a minute between batches.
 
 ### Settings
 
