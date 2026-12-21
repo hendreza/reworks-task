@@ -32,6 +32,10 @@ Open http://localhost:5173 and choose **Try the six-row sample**. If port 8000 i
 
 There is no password locally: the development server stands in for the production proxy and sends a fixed owner. Production has no such shortcut.
 
+## The database
+
+Look in [database/](database/README.md): the local database, a copy of the live one that `deploy/get-database.sh` fetches, and what each table holds. The `logs` table lists every failure, and nothing else.
+
 ## Sample or live
 
 | | Sample demo | Live |
@@ -97,6 +101,7 @@ To try live mode without a key, run `REWORKS_OWNER=local-dev REWORKS_DB=/tmp/moc
 | `backend/eod/security.py`, `api.py` | Owner check, request limits, routes |
 | `backend/eod/maintenance.py` | Backup, restore, counts and import of old data |
 | `frontend/src/` | Dashboard |
+| `database/` | Local database and live copy; both ignored by Git |
 | `deploy/` | Terraform, Caddy, systemd, release and recovery scripts |
 | `data/sample-updates.txt` | The six supplied rows, unchanged |
 

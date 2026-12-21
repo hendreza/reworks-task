@@ -18,8 +18,9 @@
 | N1 Client summary | **Verified** | `domain.py`, `api.py` | `test_client_summary`, `test_client_summary_uses_only_that_client`; drafted and copied in the browser | |
 | N2 Repeat blockers | **Verified** | `domain.py`, `store.py` | `test_repeat_blockers_match_contractor_client_and_normalised_text`, `test_repeat_blockers_ignore_only_a_closing_day_count`, `test_repeat_blockers_need_an_earlier_report_date_and_the_same_mode`; three flagged in the browser on the next date | |
 | N3 Tokens and cost | **Verified** | `extraction.py`, `store.py` | `test_unknown_usage_or_rates_stay_unknown`, `test_live_batch_uses_the_provider_and_is_labelled_free_tier`; tokens reported by the real Gemini, with the cost shown as unknown when an attempt reported none | |
-| N4 Extraction test | **Verified** | `backend/tests/test_extraction.py` | `python -m pytest`: 135 passed | |
+| N4 Extraction test | **Verified** | `backend/tests/test_extraction.py` | `python -m pytest`: 141 passed | |
 | N5 Live on AWS | **Verified** | `deploy/` | https://52.0.193.122, checked on 21 December 2026; see [Live site](#live-site) | |
+| A1 Failure log | **Verified** | `store.py`, `api.py`, `0002_logs.py` | `test_successes_are_not_logged`, `test_failed_updates_are_logged_without_their_text_and_outlive_the_batch`, `test_refused_requests_are_logged_for_the_owner_only`, `test_an_interrupted_batch_is_logged_once`, `test_a_failed_backup_is_logged_in_the_database`; also on the [live site](#live-site) | |
 | H1 Hand-in | **Verified** | README, live site, [demo.mp4](demo.mp4) | The branch, README and recording open without a GitHub account. The live address works, and the three-minute recording labels its sample and simulated parts | Send the evaluator the site login |
 
 The recording is not evidence for C2, because it uses a simulated Gemini.
@@ -30,7 +31,7 @@ Machine: Linux desktop, Intel i7-8700 (12 threads), 32 GB RAM, Python 3.14.10 an
 
 | Check | Result |
 | --- | --- |
-| `python -m pytest` | 135 passed on Python 3.14 and on 3.12, the server's version |
+| `python -m pytest` | 141 passed on Python 3.14 and on 3.12, the server's version |
 | `python -m mypy`, `python -m ruff check .` | No issues |
 | `alembic upgrade head`, `alembic check` | Applied; models and migrations match |
 | `npm run build` | Type check and build passed |

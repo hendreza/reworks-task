@@ -225,14 +225,11 @@ The import checks row counts, links, record contents and source text. It saves e
 | App, Caddy and backup logs | `journalctl -u reworks -u caddy -u reworks-backup` |
 | Certificate log | `/var/log/letsencrypt/letsencrypt.log` |
 
-To look at the data, copy the newest backup to your computer and open the copy. It can be up to a day old, and it contains the source updates, so keep it out of the repository.
+To look at the data, copy the live database to your computer. [database/README.md](../database/README.md) explains the tables and lists the failures in `logs`.
 
 ```sh
-ssh ubuntu@SERVER_IP 'sudo sh -c "cat \$(ls -t /var/lib/reworks/backups/*.sqlite | head -1)"' > ~/reworks-copy.sqlite
-sqlite3 -readonly ~/reworks-copy.sqlite
+deploy/get-database.sh -i ~/.ssh/YOUR_KEY ubuntu@SERVER_IP    # saves database/live.sqlite
 ```
-
-`batches` has one row per import, `updates` one per contractor update (`raw` is the source, `data` the validated record, `attempts` each LLM call), and `live_usage` counts live batches for the daily limit.
 
 ## Routine checks
 
@@ -240,4 +237,4 @@ Run `sudo bash /opt/reworks/current/deploy/check.sh` weekly. It covers the API, 
 
 After the first week, look at the AWS bill for four things: snapshot storage, manual snapshots still kept, transfer, and any unattached static IP.
 
-**Logs** go to the system journal, limited to 200 MB or 14 days. Certbot keeps 14 log files. Request logs are off, and updates, keys and passwords are never logged. Failed rows are recorded in the database and shown in the app, not in the log.
+**Logs** go to the system journal, limited to 200 MB or 14 days. Certbot keeps 14 log files. Request logs are off, and updates, keys and passwords are never logged. Failures inside the app are in the database's `logs` table instead.

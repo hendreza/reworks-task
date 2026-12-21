@@ -37,6 +37,8 @@ The browser sends text to the API on the same address. The server splits the row
 
 - Updates can contain personal and client information, including absence through illness. They are stored unencrypted by the app; disk protection is AWS's.
 - In live mode the selected provider receives each update. **Google may use free-tier inputs to improve its products.** Decide whether that is acceptable before using real updates.
+- The database's `logs` table holds failures with a fixed message, never update text, model output or keys. Only requests that pass the owner check can add request failures to it. Entries stay when a batch is deleted.
+- Copies of the live database in `database/` contain updates. Git ignores them; delete them when you are done.
 - Application and proxy logs contain no request bodies, updates, keys, passwords or password hashes. Caddy's packaged service would print the hash at startup, so `server-setup.sh` turns that off and `check.sh` looks for it. Provider error text is not stored or shown.
 - Deleting a batch removes its rows from the live database. Copies stay in backups and snapshots for about seven days, and in manual snapshots until those are deleted.
 - There is no automatic deletion of old batches. Choose a retention period before regular use.

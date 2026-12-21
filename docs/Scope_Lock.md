@@ -4,9 +4,9 @@ Version 2.0 · 21 December 2026 · Baseline: [Original_Brief.md](Original_Brief.
 
 ## What "complete" means
 
-All five core requirements and all five stretch items below, plus the security and recovery a small private tool needs. It does not mean a contractor-management product. The six supplied rows stay exactly as given. Any new feature needs an explicit change to this document.
+All five core requirements, all five stretch items and the one addition below, plus the security and recovery a small private tool needs. It does not mean a contractor-management product. The six supplied rows stay exactly as given. Any new feature needs an explicit change to this document.
 
-Version 2 changes the technology, sign-in and hosting only. The stretch items were called S1–S5 in version 1.
+Version 2 changes the technology, sign-in and hosting, and adds A1. The stretch items were called S1–S5 in version 1.
 
 | ID | Requirement | Accepted when |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Version 2 changes the technology, sign-in and hosting only. The stretch items we
 | N3 | Tokens and cost | Provider-reported tokens including retries. Cost only from configured rates; otherwise unknown. Sample batches show zero. |
 | N4 | Extraction test | Automated tests cover success, failure, retry and the embedded instruction. |
 | N5 | Deployment | Live on AWS over trusted HTTPS, with a password, on a fixed IP address. |
+| A1 | Failure log | Added on 21 December 2026 at the owner's request. A `logs` table in the database lists failures only, without update text or keys. It is read in the database; there is no page for it. |
 | H1 | Hand-in | Repository link, README, and a live URL or three-minute recording. |
 
 ## Input and record rules

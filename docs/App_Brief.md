@@ -38,6 +38,7 @@ Expected result: six contractors, four clients, three blocked, two on track, one
 - **Client paragraph:** assembled from validated records, with no second LLM call, and never sent automatically.
 - **Repeat blockers:** the same blocker text for the same contractor and client on an earlier report date, ignoring a day count at its end such as "(day 3)". Importing twice for one date does not count. "Day 3" in an update is labelled as reported in the source.
 - **Tokens and cost:** per batch, including retries. Unknown values stay unknown.
+- **Failure log:** a `logs` table in the database lists what failed and when, never successes or update text.
 - **Tests:** extraction, providers, API, backup and import.
 - **Deployment:** scripts for a password-protected HTTPS site on a fixed IP address.
 

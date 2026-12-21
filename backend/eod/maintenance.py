@@ -174,9 +174,12 @@ def main() -> None:
         sys.exit(f"Missing setting: {error}")
     except (RuntimeError, ValueError, OSError, sqlite3.Error, store.sa.exc.SQLAlchemyError) as error:
         # Validation errors quote their input; report the kind only, never source text.
-        sys.exit(
+        message = (
             f"{args.command} failed: {error if type(error) in (ValueError, RuntimeError) else type(error).__name__}"
         )
+        if args.command == "backup" and database.is_file():  # Runs unattended, so leave a trace.
+            store.add_log(store.make_engine(database), os.environ.get("REWORKS_OWNER", ""), message)
+        sys.exit(message)
 
 
 if __name__ == "__main__":

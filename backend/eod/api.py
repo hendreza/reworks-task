@@ -20,7 +20,7 @@ from .domain import Extraction, calendar_date, client_summary, repeated_blockers
 from .extraction import RowResult, extract_row
 from .ingest import MAX_CHARACTERS, MAX_ROWS, split_updates
 from .providers import LABELS, Complete, Provider, create_completion, load_provider
-from .security import current_owner, guard_write, read_json
+from .security import OWNER_HEADER, current_owner, guard_write, read_json
 
 CONCURRENT_ROWS = 3
 Owner = Annotated[str, Depends(current_owner)]
@@ -79,11 +79,18 @@ def create_app(env: Mapping[str, str] = os.environ, transport: httpx.AsyncBaseTr
     app.state.owner = owner
 
     @app.exception_handler(StarletteHTTPException)
-    async def http_error(_request: Request, error: StarletteHTTPException):
+    async def http_error(request: Request, error: StarletteHTTPException):
+        # Only the signed-in owner's failures, so nobody else can fill the table.
+        if request.headers.getlist(OWNER_HEADER) == [owner]:
+            what = f"{request.method} {request.url.path[:100]} ({error.status_code}): {error.detail}"
+            await run_in_threadpool(store.add_log, engine, owner, what)
         return Reply({"error": error.detail}, error.status_code)
 
     @app.exception_handler(Exception)
-    async def unexpected(_request: Request, _error: Exception):
+    async def unexpected(request: Request, error: Exception):
+        # The type only: an exception's text can quote its input.
+        what = f"{request.method} {request.url.path[:100]} (500): Unexpected {type(error).__name__}"
+        await run_in_threadpool(store.add_log, engine, owner, what)
         return Reply({"error": "The operation could not be completed. Refresh and try again."}, 500)
 
     def owned_batch(batch_id: str, user: str) -> dict:

@@ -312,6 +312,7 @@ def test_unexpected_errors_are_generic(client_for, database, monkeypatch):
     client._transport.raise_server_exceptions = False
     response = client.get("/api/batches")
     assert response.status_code == 500 and "division" not in response.text
+    assert [m for *_, m in logged(database)] == ["GET /api/batches (500): Unexpected ZeroDivisionError"]
 
 
 def test_errors_that_reach_the_log_do_not_quote_updates(database):
@@ -322,3 +323,54 @@ def test_errors_that_reach_the_log_do_not_quote_updates(database):
         Extraction.model_validate({"contractor": ["private update"]})
     assert "private update" not in f"{sql.value}{schema.value}"
     engine.dispose()
+
+
+def logged(database):
+    with sqlite3.connect(database) as c:
+        return c.execute("SELECT owner, batch_id, row_number, message FROM logs ORDER BY id").fetchall()
+
+
+def test_successes_are_not_logged(client, database):
+    batch_id = post(client).json()["id"]
+    assert post(client, mode="live").json()["state"] == "completed"
+    client.get("/api/batches"), client.get(f"/api/batches/{batch_id}")
+    assert logged(database) == []
+
+
+def test_failed_updates_are_logged_without_their_text_and_outlive_the_batch(client, database, provider):
+    replies = iter([httpx.Response(503), gemini_reply(SAMPLE_RESULTS[0].model_dump_json())])
+    provider.answer = lambda r: gemini_reply("bad") if "private" in source_of(r) else next(replies)
+    live = post(client, mode="live", text=SAMPLE_ROWS[0] + "\nprivate words").json()["id"]
+    demo = post(client, text="private words").json()["id"]
+    client.delete(f"/api/batches/{live}", headers={"Content-Type": "application/json"})
+    bad = "Output failed JSON/schema validation"
+    assert sorted(logged(database)[:3]) == [
+        (OWNER, live, 1, "Attempt 1: Provider request failed (HTTP 503) (the retry worked)"),
+        (OWNER, live, 2, f"Attempt 1: {bad}"),
+        (OWNER, live, 2, f"Attempt 2: {bad}"),
+    ]
+    assert logged(database)[3][:3] == (OWNER, demo, 1) and len(logged(database)) == 4
+    assert "private" not in str(logged(database))
+
+
+def test_refused_requests_are_logged_for_the_owner_only(client, database):
+    post(client, format="csv", text="wrong\nprivate words")
+    client.get("/api/batches", headers={"X-Reworks-Owner": "someone-else"})
+    client.get("/api/unknown", headers={"X-Reworks-Owner": "someone-else"})
+    message = "POST /api/batches (422): CSV needs a header named EOD update"
+    assert logged(database) == [(OWNER, None, None, message)]
+
+
+def test_an_interrupted_batch_is_logged_once(client, database):
+    batch_id = post(client).json()["id"]
+    with sqlite3.connect(database) as c:
+        c.execute("UPDATE batches SET state = 'processing', created_at = '2026-12-19T00:00:00.000Z'")
+    states = [client.get("/api/batches").json()["batches"][0]["state"] for _ in range(2)]
+    assert states == ["interrupted", "interrupted"]
+    assert [(b, "interrupted" in m) for _, b, _, m in logged(database)] == [(batch_id, True)]
+
+
+def test_a_logging_problem_does_not_replace_the_real_answer(client, database):
+    with sqlite3.connect(database) as c:
+        c.execute("DROP TABLE logs")
+    assert post(client, format="csv", text="wrong").json()["error"] == "CSV needs a header named EOD update"

@@ -1,6 +1,8 @@
 """SQLite persistence. Every query is scoped to an owner; every transaction is short."""
 
 import json
+import sqlite3
+import sys
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -60,6 +62,18 @@ live_usage = sa.Table(
     sa.Column("created_at", sa.Text, nullable=False),
     sa.Index("live_usage_owner_created", "owner", "created_at"),
 )
+# Failures only. No foreign key: an entry outlives its batch. Never holds update text or keys.
+# shortcut: never pruned, add a limit if failures ever reach tens of thousands.
+logs = sa.Table(
+    "logs",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True),
+    sa.Column("created_at", sa.Text, nullable=False),
+    sa.Column("owner", sa.Text, nullable=False),
+    sa.Column("batch_id", sa.Text),
+    sa.Column("row_number", sa.Integer),
+    sa.Column("message", sa.Text, nullable=False),
+)
 
 
 class LimitReached(Exception):
@@ -80,6 +94,15 @@ def make_engine(path: str | Path) -> sa.Engine:
 
 def timestamp(when: datetime | None = None) -> str:
     return (when or datetime.now(UTC)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def add_log(engine: sa.Engine, owner: str, message: str) -> None:
+    """Record a failure. Never raises, so a logging problem cannot replace the real error."""
+    try:
+        with engine.begin() as c:
+            c.execute(logs.insert().values(created_at=timestamp(), owner=owner, message=message))
+    except (sa.exc.SQLAlchemyError, sqlite3.Error) as error:
+        print(f"Could not write to the logs table: {type(error).__name__}", file=sys.stderr)
 
 
 def find_request(engine: sa.Engine, owner: str, request_key: str) -> str | None:
@@ -161,8 +184,24 @@ def save_row(engine: sa.Engine, row_id: str, result: RowResult, repeated: list[s
         "repeated": json.dumps(repeated, ensure_ascii=False),
         "state": "validated" if result.data else "failed",
     }
+    ending = " (the retry worked)" if result.data else ""
+    failures = [
+        f"Attempt {a['attempt']}: {a['outcome']}{ending}" for a in result.attempts if a["outcome"] != "validated"
+    ]
+    if result.error and not failures:
+        failures = [result.error]
     with engine.begin() as c:
         c.execute(updates.update().where(updates.c.id == row_id).values(values))
+        for message in failures:
+            # Selecting from the row writes nothing if its batch was deleted meanwhile.
+            entry = (
+                sa.select(
+                    sa.literal(timestamp()), batches.c.owner, batches.c.id, updates.c.position + 1, sa.literal(message)
+                )
+                .join_from(updates, batches)
+                .where(updates.c.id == row_id)
+            )
+            c.execute(logs.insert().from_select(["created_at", "owner", "batch_id", "row_number", "message"], entry))
 
 
 def finish_batch(engine: sa.Engine, batch_id: str, failed: int, total: int) -> None:
@@ -218,7 +257,21 @@ def list_batches(engine: sa.Engine, owner: str, limit: int = 50) -> list[dict]:
         columns = sa.select(updates.c.batch_id, updates.c.state, updates.c.attempts)
         for r in c.execute(columns.where(updates.c.batch_id.in_(rows))):
             rows[r.batch_id].append(r)
-    return [_present(b, rows[b.id]) for b in found]
+    shown = [_present(b, rows[b.id]) for b in found]
+    for batch, view in zip(found, shown, strict=True):
+        if batch.state == "processing" and view["state"] == "interrupted":
+            _record_interruption(engine, batch)
+    return shown
+
+
+def _record_interruption(engine: sa.Engine, batch: sa.Row) -> None:
+    unfinished = batches.c.id == batch.id, batches.c.state == "processing"
+    with engine.begin() as c:
+        if c.execute(batches.update().where(*unfinished).values(state="interrupted")).rowcount:
+            message = "Batch was interrupted before it finished. Import its unfinished rows again"
+            c.execute(
+                logs.insert().values(created_at=timestamp(), owner=batch.owner, batch_id=batch.id, message=message)
+            )
 
 
 def delete_batch(engine: sa.Engine, batch_id: str, owner: str) -> bool:

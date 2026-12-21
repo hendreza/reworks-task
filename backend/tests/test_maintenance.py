@@ -32,6 +32,23 @@ def test_restore_keeps_the_replaced_database(client, database, tmp_path):
     assert maintenance.counts(previous) == [(OWNER, 1, 6)]
 
 
+def test_a_failed_backup_is_logged_in_the_database(database, tmp_path, monkeypatch):
+    monkeypatch.setenv("REWORKS_DB", str(database))
+    monkeypatch.setenv("REWORKS_OWNER", OWNER)
+    monkeypatch.setattr("sys.argv", ["maintenance", "backup", "--dir", str(tmp_path / "x"), "--keep", "0"])
+    with pytest.raises(SystemExit):
+        maintenance.main()
+    with sqlite3.connect(database) as c:
+        assert c.execute("SELECT owner, message FROM logs").fetchall() == [
+            (OWNER, "backup failed: --keep must be at least 1")
+        ]
+    damaged = tmp_path / "damaged.sqlite"
+    damaged.write_bytes(b"not a database" * 100)
+    monkeypatch.setenv("REWORKS_DB", str(damaged))
+    with pytest.raises(SystemExit, match="backup failed"):
+        maintenance.main()
+
+
 def test_backup_history_is_bounded_and_failures_leave_nothing_behind(database, tmp_path):
     folder = tmp_path / "backups"
     made = [maintenance.backup(database, folder, keep=3) for _ in range(5)]
