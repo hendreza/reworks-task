@@ -4,9 +4,9 @@ Version 2.0 · 21 December 2026
 
 ## What you have
 
-The complete app in Python and TypeScript, its tests, an import for old data, and scripts to deploy, back up, restore and roll back on AWS. The first version is unchanged on `main`, and its hosted site and database were not touched.
+The complete app in Python and TypeScript, its tests, an import for old data, and scripts to deploy, back up, restore and roll back on AWS. The [first version](https://github.com/hendreza/reworks-task/tree/2defab7daf63c876a8fb25640bf80b6a857f49e2) stays in the history, and its hosted site and database were not touched.
 
-- **Repository:** https://github.com/hendreza/reworks-task/tree/rebuild/python-typescript-aws (public). This link opens the new version; the repository's front page shows `main`, the first version
+- **Repository:** https://github.com/hendreza/reworks-task (public), branch `main`
 - **Live site:** https://52.0.193.122, with a user name and password from the owner, until 31 December 2026, 20:00 in Johannesburg
 - **Recording:** [demo.mp4](demo.mp4), three minutes, recorded locally with a simulated LLM
 

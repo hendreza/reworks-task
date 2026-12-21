@@ -1,6 +1,6 @@
 # EOD Digest: verification
 
-21 December 2026, branch `rebuild/python-typescript-aws`. All results are for the Python and TypeScript version. Results for the first version are in this file's history on `main`.
+21 December 2026. All results are for the Python and TypeScript version. Results for the first version are in [its own copy of this file](https://github.com/hendreza/reworks-task/blob/2defab7daf63c876a8fb25640bf80b6a857f49e2/docs/Verification.md).
 
 **In short:** the app works, and it is live on AWS at https://52.0.193.122 behind a password until 31 December 2026. A real Gemini model extracted all six sample updates correctly. Still open: sending the evaluator the site login.
 
