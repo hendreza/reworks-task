@@ -61,6 +61,7 @@ Lightsail in us-east-1: 1 GB, Ubuntu 24.04, Python 3.12.3, Caddy 2.11.9, Certbot
 | Release and rollback | Second release, rollback and return, each with the saved batch intact |
 | Backup | The scheduled job, started by hand, made and checked a backup; the timer runs it daily at 00:30 UTC |
 | Restore | That backup was restored with `restore.sh` in 2 seconds. The saved batch was identical before and after |
+| Failure log | A refused CSV and an unreadable update each appeared in `logs` with their reason; the row saved beside them did not. `deploy/get-database.sh` fetched the copy used to check this |
 | Logs | The first check found the password hash in Caddy's startup log. The cause was fixed, the log cleared, and `check.sh` now looks for it |
 | End date | Four AWS schedules are active for 31 December, from 18:00 UTC. A throwaway server built from the same files was deleted by AWS on time, together with its snapshot setting |
 
