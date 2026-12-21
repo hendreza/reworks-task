@@ -80,6 +80,12 @@ resource "aws_budgets_budget" "monthly" {
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
+  # Only this app's service, so other projects in the account cannot use up the alerts.
+  cost_filter {
+    name   = "Service"
+    values = ["Amazon Lightsail"]
+  }
+
   # Count usage before free credits; with credits included the alerts would stay silent.
   cost_types {
     include_credit = false

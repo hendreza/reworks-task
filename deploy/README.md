@@ -21,7 +21,7 @@ Not included: tax, transfer above 2 TB, manual snapshots you keep ($0.05/GB-mont
 
 - A stopped server is charged at the full rate. Only deleting it stops the charge.
 - A static IP left unattached for more than an hour costs $0.005 an hour.
-- Alerts go out at $8 and $10 actual, and when the forecast passes $10. They count usage before free credits, and do not cap spending or stop anything.
+- Alerts go out at $8 and $10 actual, and when the forecast passes $10. They count all Lightsail usage in the account, before free credits, and nothing from other AWS services. They do not cap spending or stop anything.
 
 Sources: [Lightsail pricing](https://aws.amazon.com/lightsail/pricing/), [Lightsail FAQ](https://aws.amazon.com/lightsail/faq/), [billing FAQ](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-frequently-asked-questions-faq-billing-and-account-management.html), [automatic snapshots](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-configuring-automatic-snapshots.html), [AWS Budgets pricing](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/).
 
