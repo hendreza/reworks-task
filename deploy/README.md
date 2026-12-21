@@ -42,7 +42,7 @@ You need: AWS credentials and approval to create billable resources, Terraform 1
    cd ../..
    ```
 
-   Commit the `.terraform.lock.hcl` this creates. Keep `terraform.tfstate` safe: it holds no application secrets, but Terraform needs it.
+   Keep `terraform.tfstate` safe: it holds no application secrets, but Terraform needs it.
 
 2. **Prepare the server.** This installs Caddy and Certbot, creates the `reworks` user, sets the host firewall and limits log size.
 
@@ -94,7 +94,7 @@ You need: AWS credentials and approval to create billable resources, Terraform 1
 - **Undo a schema or data change:** this is a separate decision, because it loses everything saved since the backup. Roll back the application, then follow [Restore the database](#restore-the-database) with the backup taken before that release.
 - Requests in progress get 60 seconds to finish. A longer batch is cut off; its finished rows are saved and the rest are shown as interrupted.
 
-`deploy/rehearse.sh` runs activation, a refused bad release, rollback and restore on your own computer.
+`deploy/rehearse.sh` runs activation, a refused bad release, rollback and restore on your own computer. After changing a Caddy file, run `deploy/test-proxy.sh` before releasing it.
 
 ## Certificates
 

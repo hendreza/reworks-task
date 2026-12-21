@@ -77,6 +77,7 @@ cd backend
 .venv/bin/python tests/load_check.py  # memory with 50-row batches
 cd ../frontend && npm run build       # type check and production build
 cd .. && deploy/rehearse.sh           # release, rollback and restore, after the build
+deploy/test-proxy.sh                  # password and identity rules; needs caddy installed
 ```
 
 The tests replace the provider's network with canned replies. They need no key and prove nothing about a real model's accuracy.
