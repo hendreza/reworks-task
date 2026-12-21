@@ -19,10 +19,10 @@ The complete app in Python and TypeScript, its tests, an import for old data, an
 
 **Live extraction is on,** with the owner's Gemini key. To change the key, edit `/etc/reworks/app.env` on the server, then run `sudo systemctl restart reworks`.
 
-**Two limits found with the real model,** both described under [Live extraction](Verification.md#live-extraction):
+**Two limits with the real model,** both described under [Live extraction](Verification.md#live-extraction):
 
 - Batches of more than about 15 rows can be cut short by the free tier's limit per minute.
-- A repeat blocker is missed when its text contains a day count that changes, such as "(day 3)" and then "(day 4)".
+- A repeat blocker is missed when it is worded differently the next time. A day count at the end, such as "(day 3)", is ignored.
 
 **Optional:** a D1 export of the old database and the old user ID whose batches should move. Without them the new app starts empty, and the old data stays where it is.
 

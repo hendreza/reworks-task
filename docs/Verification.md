@@ -16,9 +16,9 @@
 | C4 Storage | **Verified** | `store.py`, `migrations/` | `test_sample_batch_is_stored_and_survives_a_restart`; refresh and API restart in the browser; new release in the rehearsal; `alembic check` finds no difference | |
 | C5 One-screen digest | **Verified** | `digest.tsx` | `test_sample_rollup`; browser: Bright ABA, Corvale Billing, Sunrise Pharmacy, Oakline Legal, with Thandi M, Zanele and Naledi blocked and first in their groups | |
 | N1 Client summary | **Verified** | `domain.py`, `api.py` | `test_client_summary`, `test_client_summary_uses_only_that_client`; drafted and copied in the browser | |
-| N2 Repeat blockers | **Verified** | `domain.py`, `store.py` | `test_repeat_blockers_match_contractor_client_and_normalised_text`, `test_repeat_blockers_need_an_earlier_report_date_and_the_same_mode`; three flagged in the browser on the next date | |
+| N2 Repeat blockers | **Verified** | `domain.py`, `store.py` | `test_repeat_blockers_match_contractor_client_and_normalised_text`, `test_repeat_blockers_ignore_only_a_closing_day_count`, `test_repeat_blockers_need_an_earlier_report_date_and_the_same_mode`; three flagged in the browser on the next date | |
 | N3 Tokens and cost | **Verified** | `extraction.py`, `store.py` | `test_unknown_usage_or_rates_stay_unknown`, `test_live_batch_uses_the_provider_and_is_labelled_free_tier`; tokens reported by the real Gemini, with the cost shown as unknown when an attempt reported none | |
-| N4 Extraction test | **Verified** | `backend/tests/test_extraction.py` | `python -m pytest`: 131 passed | |
+| N4 Extraction test | **Verified** | `backend/tests/test_extraction.py` | `python -m pytest`: 135 passed | |
 | N5 Live on AWS | **Verified** | `deploy/` | https://52.0.193.122, checked on 21 December 2026; see [Live site](#live-site) | |
 | H1 Hand-in | **Implemented; verification pending** | README, live site, [demo.mp4](demo.mp4) | The live address, and a three-minute recording with sample and simulated parts labelled | Give the evaluator repository access and the site login |
 
@@ -30,7 +30,7 @@ Machine: Linux desktop, Intel i7-8700 (12 threads), 32 GB RAM, Python 3.14.10 an
 
 | Check | Result |
 | --- | --- |
-| `python -m pytest` | 131 passed on Python 3.14 and on 3.12, the server's version |
+| `python -m pytest` | 135 passed on Python 3.14 and on 3.12, the server's version |
 | `python -m mypy`, `python -m ruff check .` | No issues |
 | `alembic upgrade head`, `alembic check` | Applied; models and migrations match |
 | `npm run build` | Type check and build passed |
@@ -41,7 +41,7 @@ Machine: Linux desktop, Intel i7-8700 (12 threads), 32 GB RAM, Python 3.14.10 an
 | Light, dark and phone layouts | Looked at in screenshots |
 | `deploy/rehearse.sh` | Passed: first release, second release with data kept, broken release refused, rollback with newer data kept, restore from backup with the replaced file kept |
 | API with its production flags, sent the headers Caddy adds | Same-origin write accepted (201); another origin and plain HTTP refused (403); no identity refused (401); update text absent from the log |
-| README steps in a fresh clone | Installed from the locks, sample imported (6 of 6), 131 tests and the build passed |
+| README steps in a fresh clone | Installed from the locks, sample imported (6 of 6), the build and the tests passed (131 at that time) |
 | `tests/load_check.py` | Three batches of 50 rows of 1,900 characters, with browsing alongside. API process at peak: 102 MB on Python 3.14, 90 MB on 3.12. No restarts; slowest page read 74 ms |
 
 The browser run was a one-off script and is not part of the repository.
@@ -72,16 +72,17 @@ Lightsail in us-east-1: 1 GB, Ubuntu 24.04, Python 3.12.3, Caddy 2.11.9, Certbot
 | Wording | Tasks and blockers say the same as the source, but not always in the words of the sample fixtures: "appeals done x14", "2 still waiting on payer reply" |
 | Tokens | 1,503 in and 463 out for the first batch. Its cost shows as unknown, because one attempt failed and reported no tokens |
 | Same rows, next report date | All three blockers flagged as repeats |
+| Naledi's row with "(day 4)", next report date | Flagged as a repeat of the saved "(day 3)". Gemini keeps the count in the blocker, so the first release would have missed this; matching now ignores a day count at the end |
 | An update without a name or client | Rejected after two attempts. The good row beside it was saved |
-| All batches together | 32 rows were saved, and those four fields were correct in every one. They are repeats of the six sample rows, not 32 different updates |
-| Failures at Google | 5 of 42 requests got HTTP 503. The single retry recovered all five |
+| All batches together | 33 rows were saved, and those four fields were correct in every one. They are repeats of the six sample rows, not 33 different updates |
+| Failures at Google | 5 of the first 42 requests got HTTP 503. The single retry recovered all five |
 | Free-tier limit | Reached twice. A 20-row batch was stopped after 18 rows: the saved rows stayed, the other two were flagged, and nothing else was called instead. Requests worked again about a minute later |
 | Logs | No key or update text |
 
-**Two limits to know about**
+**Limits to know about**
 
 - **Larger batches:** on the free tier, more than about 15 rows can hit the limit per minute. The app stops and flags the rest; it does not wait and continue.
-- **Day counts in blockers:** Gemini kept "(day 3)" in Naledi's blocker. Repeat matching compares the text, so "(day 4)" on the next date would not be flagged. The matching rule was checked directly with both texts.
+- **Reworded blockers:** repeat matching compares the text. It ignores case, punctuation and a closing "day 3", but not other wording, such as "3 days now" or a different description of the same problem.
 
 ## Release gates
 
