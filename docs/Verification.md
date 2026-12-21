@@ -37,6 +37,8 @@ Machine: Linux desktop, Intel i7-8700 (12 threads), 32 GB RAM, Python 3.14.10, N
 | Browser run, Chromium 161 | 18 of 18 passed: empty state, sample, ordering, totals, labels, summary and copy, source and JSON, filters, search, focus, CSV, repeat blockers, bad row, quota failure, provider status, history and deletion, refresh and restart, no sideways scrolling at 1024, 768, 390 and 320 px, no console errors |
 | Light, dark and phone layouts | Looked at in screenshots |
 | `deploy/rehearse.sh` | Passed: first release, second release with data kept, broken release refused, rollback with newer data kept, restore from backup with the replaced file kept |
+| API with its production flags, sent the headers Caddy adds | Same-origin write accepted (201); another origin and plain HTTP refused (403); no identity refused (401); update text absent from the log |
+| README steps in a fresh clone | Installed from the locks, sample imported (6 of 6), 131 tests and the build passed |
 | `tests/load_check.py` | Three batches of 50 rows of 1,900 characters, with browsing alongside: API process 92 MB idle, 102 MB at peak, no restarts, slowest page read 61 ms |
 
 The browser run was a one-off script and is not part of the repository.
