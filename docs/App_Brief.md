@@ -43,4 +43,4 @@ Expected result: six contractors, four clients, three blocked, two on track, one
 
 ## What success means
 
-Every core requirement works and can be traced in [Verification.md](Verification.md). Two things need outside access before they can be called done: extraction by a real model, and a live AWS deployment. [Handover.md](Handover.md) lists what each one needs.
+Every core requirement works and can be traced in [Verification.md](Verification.md). One thing needs outside access before it can be called done: extraction by a real model. [Handover.md](Handover.md) lists what it needs.

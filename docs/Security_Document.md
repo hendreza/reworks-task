@@ -37,12 +37,12 @@ The browser sends text to the API on the same address. The server splits the row
 
 - Updates can contain personal and client information, including absence through illness. They are stored unencrypted by the app; disk protection is AWS's.
 - In live mode the selected provider receives each update. **Google may use free-tier inputs to improve its products.** Decide whether that is acceptable before using real updates.
-- Application and proxy logs contain no request bodies, updates, keys or passwords. Provider error text is not stored or shown.
+- Application and proxy logs contain no request bodies, updates, keys, passwords or password hashes. Caddy's packaged service would print the hash at startup, so `server-setup.sh` turns that off and `check.sh` looks for it. Provider error text is not stored or shown.
 - Deleting a batch removes its rows from the live database. Copies stay in backups and snapshots for about seven days, and in manual snapshots until those are deleted.
 - There is no automatic deletion of old batches. Choose a retention period before regular use.
 
 ## Not claimed
 
-No penetration test, compliance certification or guarantee against prompt injection. The Caddy, firewall and certificate setup has not run on a real server yet; [Verification.md](Verification.md) shows what was tested. After changing the password, restart Caddy and store the new hash only in `/etc/reworks/caddy.env`.
+No penetration test, compliance certification or guarantee against prompt injection. [Verification.md](Verification.md) shows what was tested. After changing the password, restart Caddy and store the new hash only in `/etc/reworks/caddy.env`.
 
 Provider references, checked 21 December 2026: [Gemini pricing and data use](https://ai.google.dev/gemini-api/docs/pricing), [Gemini billing](https://ai.google.dev/gemini-api/docs/billing), [Caddy basic authentication](https://caddyserver.com/docs/caddyfile/directives/basic_auth).

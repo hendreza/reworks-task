@@ -24,7 +24,13 @@ install -d -m 0700 -o reworks -g reworks /var/lib/reworks
 install -d -m 0755 /etc/reworks
 [[ -e /etc/reworks/app.env ]] || install -m 0640 -g reworks "$here/app.env.example" /etc/reworks/app.env
 [[ -e /etc/reworks/caddy.env ]] || install -m 0600 "$here/caddy.env.example" /etc/reworks/caddy.env
-printf '[Service]\nEnvironmentFile=/etc/reworks/caddy.env\n' >/etc/systemd/system/caddy.service.d/reworks.conf
+# Caddy's packaged unit runs with --environ, which would print the password hash to the journal.
+cat >/etc/systemd/system/caddy.service.d/reworks.conf <<'UNIT'
+[Service]
+EnvironmentFile=/etc/reworks/caddy.env
+ExecStart=
+ExecStart=/usr/bin/caddy run --config /etc/caddy/Caddyfile
+UNIT
 
 # Logs: everything goes to the journal, bounded here. No request logs are written.
 install -d /etc/systemd/journald.conf.d /etc/letsencrypt

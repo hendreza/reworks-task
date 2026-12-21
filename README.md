@@ -4,7 +4,7 @@ Paste or upload contractors' end-of-day updates. An LLM turns each one into a ch
 
 Python (FastAPI) backend, TypeScript (React) frontend, SQLite storage, and a small AWS Lightsail deployment without a domain.
 
-**Status, 21 December 2026:** the app runs and is tested locally. It has not been deployed to AWS, and no real LLM has been called yet. [Verification](docs/Verification.md) lists each requirement with its evidence. [Watch the three-minute recording](docs/demo.mp4) (local run; the LLM in it is simulated).
+**Status, 21 December 2026:** live on AWS at https://52.0.193.122 behind a password, until 31 December 2026. No real LLM has been called yet, so only sample mode works there. [Verification](docs/Verification.md) lists each requirement with its evidence. [Watch the three-minute recording](docs/demo.mp4) (local run; the LLM in it is simulated).
 
 [App brief](docs/App_Brief.md) · [Scope lock](docs/Scope_Lock.md) · [Security](docs/Security_Document.md) · [Verification](docs/Verification.md) · [Handover](docs/Handover.md) · [Deploy and operate](deploy/README.md)
 

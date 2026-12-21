@@ -14,6 +14,7 @@ check "certificate renewal is scheduled" systemctl is-active snap.certbot.renew.
 check "certificate has over 48 hours left" openssl x509 -in /etc/reworks/certs/fullchain.pem -noout -checkend 172800
 check "HTTPS is trusted and asks for a password" bash -c "[[ \$(curl -s -o /dev/null -w '%{http_code}' https://$REWORKS_PUBLIC_IP/) == 401 ]]"
 check "API port is not public" bash -c "! curl -s --max-time 5 http://$REWORKS_PUBLIC_IP:8000/api/health"
+check "no password hash in the logs" bash -c '! journalctl -u caddy --no-pager | grep -qF "REWORKS_BASIC_HASH="'
 check "no out-of-memory kills in 7 days" bash -c '! journalctl -k --since -7d | grep -qi "out of memory"'
 check "disk is under 80% full" bash -c '(( $(df --output=pcent / | tail -1 | tr -dc 0-9) < 80 ))'
 free -m

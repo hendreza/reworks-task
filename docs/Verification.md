@@ -2,7 +2,7 @@
 
 21 December 2026, branch `rebuild/python-typescript-aws`. All results are for the Python and TypeScript version. Results for the first version are in this file's history on `main`.
 
-**In short:** the app works locally, from import to restore. Not yet done: a call to a real LLM, and a deployment to AWS.
+**In short:** the app works, and it is live on AWS at https://52.0.193.122 behind a password until 31 December 2026. Not yet done: a call to a real LLM.
 
 ## Requirements
 
@@ -19,10 +19,10 @@
 | N2 Repeat blockers | **Verified** | `domain.py`, `store.py` | `test_repeat_blockers_match_contractor_client_and_normalised_text`, `test_repeat_blockers_need_an_earlier_report_date_and_the_same_mode`; three flagged in the browser on the next date | |
 | N3 Tokens and cost | **Verified** | `extraction.py`, `store.py` | `test_unknown_usage_or_rates_stay_unknown`, `test_live_batch_uses_the_provider_and_is_labelled_free_tier`; token counts were simulated | |
 | N4 Extraction test | **Verified** | `backend/tests/test_extraction.py` | `python -m pytest`: 131 passed | |
-| N5 Live on AWS | **Blocked** | `deploy/` | Scripts rehearsed locally, see below. Nothing is deployed | AWS access and approval to create billable resources |
-| H1 Hand-in | **Implemented; verification pending** | README, [demo.mp4](demo.mp4) | A real three-minute recording of the running app, with sample and simulated parts labelled | Push the branch and give the evaluator access |
+| N5 Live on AWS | **Verified** | `deploy/` | https://52.0.193.122, checked on 21 December 2026; see [Live site](#live-site) | |
+| H1 Hand-in | **Implemented; verification pending** | README, live site, [demo.mp4](demo.mp4) | The live address, and a three-minute recording with sample and simulated parts labelled | Push the branch; give the evaluator repository access and the site login |
 
-The recording meets the brief's hand-in option. It does not complete N5, and nothing in it verifies C2.
+Neither the live site nor the recording verifies C2: the site has no Gemini key, and the recording uses a simulated Gemini.
 
 ## Checks run
 
@@ -46,22 +46,36 @@ Machine: Linux desktop, Intel i7-8700 (12 threads), 32 GB RAM, Python 3.14.10 an
 
 The browser run was a one-off script and is not part of the repository.
 
+## Live site
+
+Lightsail in us-east-1: 1 GB, Ubuntu 24.04, Python 3.12.3, Caddy 2.11.9, Certbot 5.12.1.
+
+| Check | Result |
+| --- | --- |
+| Certificate | Let's Encrypt, for the IP address, valid 21 to 27 December. Trusted by curl and Chromium without exceptions. The renewal test passed and the timer is active |
+| Access from outside | No password, a wrong password or a forged identity: 401. Correct password: 200. HTTP redirects. The API port is closed |
+| Browser | Sample imported with the expected totals, summary drafted, data kept through a server restart, phone width, no page errors |
+| 50-row batches on 1 GB | Three simulated batches with browsing alongside, run as a second copy next to the live app: at least 433 MB stayed free, no restarts, no out-of-memory kills, slowest page read 94 ms |
+| Release and rollback | Second release, rollback and return, each with the saved batch intact |
+| Backup | First backup made and checked; the timer runs daily at 00:30 UTC |
+| Logs | The first check found the password hash in Caddy's startup log. The cause was fixed, the log cleared, and `check.sh` now looks for it |
+| End date | Four AWS schedules are active for 31 December, from 18:00 UTC. A throwaway server built from the same files was deleted by AWS on time, together with its snapshot setting |
+
 ## Release gates
 
 | Gate | State |
 | --- | --- |
-| 1. Trusted HTTPS, renewal and password on the public IP | **Blocked** for the public certificate and its renewal, which need a server. The password and identity rules are **verified** locally with the real Caddy files (`deploy/test-proxy.sh`) and in the API (`test_requests_without_the_proxy_identity_are_rejected`) |
-| 2. Sample, CSV, summaries, history, review, inspection | **Verified** locally. Live Gemini pending. Free-only rules are tested in `test_free_only_mode_never_calls_a_paid_provider_or_unlisted_model` and `test_provider_gate` |
-| 3. 50 rows plus browsing on 1 GB | **Pending on the server.** At most 102 MB was measured on a 32 GB desktop, without Caddy or the operating system, so it is not a 1 GB test |
-| 4. Data survives refresh, restart, release and restore | **Verified** locally, including `test_backup_of_a_live_wal_database_restores_elsewhere`. The backup timer and snapshots have not run on a server |
-| 5. Release and rollback | **Verified** in the local rehearsal, which replaces systemd with a stand-in and leaves out Caddy, certificates, file ownership and firewalls |
-| 6. Cost and alerts | **Prepared.** Prices checked against AWS pages on 21 December 2026; the budget is in Terraform but not created |
+| 1. Trusted HTTPS, renewal and password on the public IP | **Verified** on the live site. The renewal was tested against Let's Encrypt's staging service; the first real one is due around 24 December |
+| 2. Sample, CSV, summaries, history, review, inspection | **Verified** locally; sample, summary and history also on the live site. Live Gemini pending. Free-only rules are tested in `test_free_only_mode_never_calls_a_paid_provider_or_unlisted_model` and `test_provider_gate` |
+| 3. 50 rows plus browsing on 1 GB | **Verified** on the 1 GB server, with a simulated LLM |
+| 4. Data survives refresh, restart, release and restore | **Verified** locally, including `test_backup_of_a_live_wal_database_restores_elsewhere`. Restart and release were also checked on the live site. The first automatic snapshot is due on 22 December |
+| 5. Release and rollback | **Verified** on the live server and in the local rehearsal. A refused bad release was tested in the rehearsal only |
+| 6. Cost and alerts | **Verified.** Prices checked against AWS on 21 December 2026; the budget has alerts at $8, $10 and a forecast above $10. The deployment should cost about $3 up to its end date |
 
 ## Not tested
 
-- A Let's Encrypt certificate. The local test used a throwaway certificate authority.
-- A Terraform plan or apply against a real AWS account.
-- `server-setup.sh`, `issue-cert.sh`, `cert-hook.sh`, `check.sh`, the systemd units and the firewalls.
+- A real certificate renewal, an automatic snapshot and a scheduled backup. Each is due in the days after 21 December.
+- Restoring a backup on the server. It was tested locally.
 - The AWS replacement steps in [deploy/README.md](../deploy/README.md).
 - Real calls to Gemini, OpenAI or Claude, and so the accuracy of any model.
 - Importing a real export from the old hosted database. The import was tested with a database built from the old schema.
