@@ -213,10 +213,31 @@ sudo rm /var/lib/reworks/import.sql
 
 The import checks row counts, links, record contents and source text. It saves everything or nothing. Other owners' batches are counted and skipped, never reassigned.
 
+## Where things are
+
+| On the server | Path |
+| --- | --- |
+| Database | `/var/lib/reworks/reworks.sqlite`, with its `-wal` and `-shm` files |
+| Backups | `/var/lib/reworks/backups` |
+| Running release | `/opt/reworks/current` |
+| Settings and secrets | `/etc/reworks/app.env`, `/etc/reworks/caddy.env` |
+| Certificate served by Caddy | `/etc/reworks/certs` |
+| App, Caddy and backup logs | `journalctl -u reworks -u caddy -u reworks-backup` |
+| Certificate log | `/var/log/letsencrypt/letsencrypt.log` |
+
+To look at the data, copy the newest backup to your computer and open the copy. It can be up to a day old, and it contains the source updates, so keep it out of the repository.
+
+```sh
+ssh ubuntu@SERVER_IP 'sudo sh -c "cat \$(ls -t /var/lib/reworks/backups/*.sqlite | head -1)"' > ~/reworks-copy.sqlite
+sqlite3 -readonly ~/reworks-copy.sqlite
+```
+
+`batches` has one row per import, `updates` one per contractor update (`raw` is the source, `data` the validated record, `attempts` each LLM call), and `live_usage` counts live batches for the daily limit.
+
 ## Routine checks
 
 Run `sudo bash /opt/reworks/current/deploy/check.sh` weekly. It covers the API, Caddy, backup age, certificate, trusted HTTPS, memory, restarts and disk.
 
 After the first week, look at the AWS bill for four things: snapshot storage, manual snapshots still kept, transfer, and any unattached static IP.
 
-**Logs** go to the system journal, limited to 200 MB or 14 days. Certbot keeps 14 log files. Request logs are off, and updates, keys and passwords are never logged. To read them: `journalctl -u reworks -u caddy`.
+**Logs** go to the system journal, limited to 200 MB or 14 days. Certbot keeps 14 log files. Request logs are off, and updates, keys and passwords are never logged. Failed rows are recorded in the database and shown in the app, not in the log.
