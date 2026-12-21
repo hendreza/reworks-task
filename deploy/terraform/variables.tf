@@ -26,6 +26,17 @@ variable "snapshot_time_utc" {
   default     = "01:00"
 }
 
+variable "delete_at" {
+  description = "UTC time to delete the server, its snapshots and all saved data, then release the IP. Empty means it stays."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.delete_at == null || can(regex("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", var.delete_at)) && can(timeadd(var.delete_at, "0s"))
+    error_message = "Use the form 2026-12-31T18:00:00Z."
+  }
+}
+
 variable "operator_cidr" {
   description = "The only address range allowed to use SSH, for example 203.0.113.7/32"
   type        = string

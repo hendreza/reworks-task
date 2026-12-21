@@ -22,11 +22,13 @@ The complete app in Python and TypeScript, its tests, an import for old data, an
 
 - Access to an AWS account, and approval to spend about $8–10 a month
 - An SSH public key, and the IP range it will be used from
-- An email address for cost alerts, and one for Let's Encrypt
+- An email address for cost alerts
 - A user name and a long random password for the site; only its hash goes on the server
 - An owner name, such as `reworks`. Keep it the same afterwards, because saved data belongs to it
 
 The static IP is created during deployment. No domain is needed.
+
+**Planned first deployment:** live until 31 December 2026, 20:00 in Johannesburg, then deleted automatically with all its data. See [Temporary deployment](../deploy/README.md#temporary-deployment).
 
 **Optional:** a D1 export of the old database and the old user ID whose batches should move. Without them the new app starts empty, and the old data stays where it is.
 

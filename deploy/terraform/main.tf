@@ -80,6 +80,12 @@ resource "aws_budgets_budget" "monthly" {
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
+  # Count usage before free credits; with credits included the alerts would stay silent.
+  cost_types {
+    include_credit = false
+    include_refund = false
+  }
+
   dynamic "notification" {
     for_each = [["ACTUAL", 8], ["ACTUAL", 10], ["FORECASTED", 10]]
     content {
@@ -94,4 +100,55 @@ resource "aws_budgets_budget" "monthly" {
 
 output "public_ip" {
   value = aws_lightsail_static_ip.app.ip_address
+}
+
+# Optional end date. The timer runs inside AWS, so it does not depend on anyone's computer.
+resource "aws_iam_role" "expiry" {
+  count = var.delete_at == null ? 0 : 1
+  name  = "${var.name}-expiry"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "scheduler.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "expiry" {
+  count = var.delete_at == null ? 0 : 1
+  name  = "delete-this-deployment"
+  role  = aws_iam_role.expiry[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = "lightsail:DeleteInstance", Resource = aws_lightsail_instance.app.arn },
+      { Effect = "Allow", Action = "lightsail:ReleaseStaticIp", Resource = aws_lightsail_static_ip.app.arn },
+    ]
+  })
+}
+
+resource "aws_scheduler_schedule" "expiry" {
+  # Repeated an hour later in case the first attempt fails. Deleting something already gone does nothing.
+  # Each input is encoded here because Terraform would otherwise turn true into "true".
+  for_each = var.delete_at == null ? {} : {
+    delete-server       = { after = "0m", action = "deleteInstance", input = jsonencode({ InstanceName = aws_lightsail_instance.app.name, ForceDeleteAddOns = true }) }
+    release-ip          = { after = "15m", action = "releaseStaticIp", input = jsonencode({ StaticIpName = aws_lightsail_static_ip.app.name }) }
+    delete-server-again = { after = "60m", action = "deleteInstance", input = jsonencode({ InstanceName = aws_lightsail_instance.app.name, ForceDeleteAddOns = true }) }
+    release-ip-again    = { after = "75m", action = "releaseStaticIp", input = jsonencode({ StaticIpName = aws_lightsail_static_ip.app.name }) }
+  }
+
+  name                         = "${var.name}-${each.key}"
+  schedule_expression          = "at(${trimsuffix(timeadd(var.delete_at, each.value.after), "Z")})"
+  schedule_expression_timezone = "UTC"
+  flexible_time_window { mode = "OFF" }
+
+  target {
+    arn      = "arn:aws:scheduler:::aws-sdk:lightsail:${each.value.action}"
+    role_arn = aws_iam_role.expiry[0].arn
+    input    = each.value.input
+  }
+
+  depends_on = [aws_iam_role_policy.expiry]
 }

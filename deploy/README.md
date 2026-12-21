@@ -2,7 +2,7 @@
 
 One Lightsail server runs everything: Caddy (HTTPS, password, static files), one Uvicorn worker on `127.0.0.1:8000`, and SQLite in `/var/lib/reworks`. No domain is needed. Creating these resources costs money, so run Terraform only once the owner has approved it.
 
-[What it costs](#what-it-costs) · [First deployment](#first-deployment) · [Releases and rollback](#releases-and-rollback) · [Certificates](#certificates) · [Backups and recovery](#backups-and-recovery) · [Routine checks](#routine-checks)
+[What it costs](#what-it-costs) · [First deployment](#first-deployment) · [Releases and rollback](#releases-and-rollback) · [Certificates](#certificates) · [Backups and recovery](#backups-and-recovery) · [Temporary deployment](#temporary-deployment) · [Routine checks](#routine-checks)
 
 ## What it costs
 
@@ -21,7 +21,7 @@ Not included: tax, transfer above 2 TB, manual snapshots you keep ($0.05/GB-mont
 
 - A stopped server is charged at the full rate. Only deleting it stops the charge.
 - A static IP left unattached for more than an hour costs $0.005 an hour.
-- Alerts go out at $8 and $10 actual, and when the forecast passes $10. They do not cap spending or stop anything.
+- Alerts go out at $8 and $10 actual, and when the forecast passes $10. They count usage before free credits, and do not cap spending or stop anything.
 
 Sources: [Lightsail pricing](https://aws.amazon.com/lightsail/pricing/), [Lightsail FAQ](https://aws.amazon.com/lightsail/faq/), [billing FAQ](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-frequently-asked-questions-faq-billing-and-account-management.html), [automatic snapshots](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-configuring-automatic-snapshots.html), [AWS Budgets pricing](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/).
 
@@ -29,7 +29,7 @@ Sources: [Lightsail pricing](https://aws.amazon.com/lightsail/pricing/), [Lights
 
 ## First deployment
 
-You need: AWS credentials and approval to create billable resources, Terraform 1.5+, Node.js 22.13+, an SSH key, the IP range you will connect from, an address for cost alerts and an address for Let's Encrypt.
+You need: AWS credentials and approval to create billable resources, Terraform 1.5+, Node.js 22.13+, an SSH key, the IP range you will connect from, and an address for cost alerts. A contact address for Let's Encrypt is optional.
 
 1. **Create the server.**
 
@@ -65,7 +65,7 @@ You need: AWS credentials and approval to create billable resources, Terraform 1
 
    ```sh
    deploy/deploy.sh ubuntu@PUBLIC_IP
-   ssh ubuntu@PUBLIC_IP sudo bash deploy/issue-cert.sh CONTACT_EMAIL
+   ssh ubuntu@PUBLIC_IP sudo bash deploy/issue-cert.sh
    ```
 
    `issue-cert.sh` tests against Let's Encrypt staging first, then issues the real certificate, tests renewal and confirms that the public address is trusted.
@@ -176,6 +176,28 @@ The app stops, the backup is checked and copied in, and the owner and row counts
    terraform import aws_lightsail_instance.app reworks-eod-digest-2
    terraform plan
    ```
+
+## Temporary deployment
+
+To put the app live for a limited time, set an end date in `terraform.tfvars`, in UTC:
+
+```sh
+delete_at = "2026-12-31T18:00:00Z"
+```
+
+At that time a schedule inside AWS deletes the server, and 15 minutes later releases the static IP. Both run again an hour later in case the first attempt fails. It does not depend on anyone's computer. The schedule is free at this volume.
+
+**Everything on the server goes with it:** saved batches, backups and automatic snapshots. To keep the data, copy the newest file from `/var/lib/reworks/backups` first. Do not keep manual snapshots, because they would still be charged.
+
+To end it early, run `aws lightsail delete-instance --instance-name reworks-eod-digest --force-delete-add-ons`, then `aws lightsail release-static-ip --static-ip-name reworks-eod-digest-ip`. To extend it, change the date and run `terraform apply` before the old date.
+
+Afterwards, confirm that these print empty lists, then run `terraform destroy` to remove the free leftovers (key, budget, role and schedules):
+
+```sh
+aws lightsail get-instances --query 'instances[].name'
+aws lightsail get-static-ips --query 'staticIps[].name'
+aws lightsail get-instance-snapshots --query 'instanceSnapshots[].name'
+```
 
 ## Bring over data from the old app
 
