@@ -1,0 +1,33 @@
+https://{$REWORKS_PUBLIC_IP} {
+	tls /etc/reworks/certs/fullchain.pem /etc/reworks/certs/privkey.pem
+
+	# Covers the page and every API route.
+	basic_auth {
+		{$REWORKS_BASIC_USER} {$REWORKS_BASIC_HASH}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000 {
+			# Replaces anything the client sent. The API trusts this header and nothing else.
+			header_up X-Reworks-Owner {$REWORKS_OWNER}
+			header_up -Authorization
+			transport http {
+				# Worst case: 50 rows, 3 at a time, 2 attempts of 20 seconds is about 11.5 minutes.
+				response_header_timeout 15m
+			}
+		}
+	}
+
+	handle {
+		root * /opt/reworks/current/frontend/dist
+		try_files {path} /index.html
+		file_server
+	}
+}

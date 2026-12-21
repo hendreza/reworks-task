@@ -1,26 +1,46 @@
-# EOD Digest — App Brief
-Version 1.0 · 20 December 2026 · Source: AI_Developer_Build_Test.md
+# EOD Digest: app brief
+
+Version 2.0 · 21 December 2026 · Source: [Original_Brief.md](Original_Brief.md)
+
+Version 2 moves the app to Python, TypeScript and AWS. The product is the same as in version 1.
 
 ## Problem and outcome
-ReWorks account managers read many contractor EOD messages to identify blockers and prepare client updates. EOD Digest turns a pasted or uploaded batch into validated, persistent records grouped by client, with blocked contractors first. A failed row is visible without preventing other rows from being saved.
+
+ReWorks account managers read many contractor end-of-day messages to find who is blocked and what to tell each client. EOD Digest turns a pasted or uploaded batch into checked, saved records grouped by client, with blocked contractors first. A row that fails is shown for review and does not stop the others.
 
 ## User journey
-1. Open the private dashboard and choose New batch.
-2. Paste one update per line or upload UTF-8 `.txt` or `.csv` (`EOD update` column). Select the report date and live or sample mode.
-3. Process the batch. The live server extracts each row independently through an LLM, checks its schema, retries once if appropriate, and flags remaining failures.
-4. Review the client groups, status and hours, blockers, source text and validated JSON. Filter by status or search contractor/client names.
-5. Generate and copy a client-ready paragraph. Review the batch history, repeat-blocker indicators and token/cost log.
+
+1. Open the dashboard, enter the password and choose **New batch**.
+2. Paste one update per line, or upload a UTF-8 `.txt` or `.csv` file (column `EOD update`). Pick the report date, sample or live mode and, for live, the provider and model.
+3. Create the digest. In live mode the server sends each row to the LLM separately, checks the answer, retries once if that can help, and flags what still fails.
+4. Review the clients: status, hours, blockers, source text and validated JSON. Filter by status or search.
+5. Draft and copy a paragraph for a client. Check repeat blockers, batch history, tokens and cost.
 
 ## Technical choices
-TypeScript + React, using the Vinext application framework; server routes run on Cloudflare Workers. Cloudflare D1 provides durable SQLite storage, permitted by the brief. Zod validates extraction output. The configurable provider adapter supports Gemini (active default), OpenAI and Claude, using each provider’s native HTTP API with structured JSON output and a fixed extraction prompt. Model, keys and optional prices are server configuration. The current Gemini default is gemini-3.8-flash. The Gemini free tier remains subject to the owner’s project eligibility and provider quotas. No Supabase account is necessary.
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic | Strict checks on every record; versioned database changes |
+| Frontend | React, TypeScript, Vite | Keeps the existing dashboard; builds to static files |
+| Storage | SQLite file on the server's disk | Allowed by the brief; no database service to pay for |
+| LLM | Gemini free tier by default; OpenAI and Claude optional | Paid providers stay off until the server allows them and the user picks one |
+| Hosting | One AWS Lightsail server with Caddy | About $8–10 a month, no domain needed |
+| Sign-in | One password, checked by Caddy over HTTPS | Replaces the ChatGPT sign-in, which does not exist on AWS |
 
 ## Sample interpretations
-The six supplied source rows are preserved exactly. Corvale is a documented alias of Corvale Billing. Waiting for a required login, report access or payer reply counts as blocked. The two pending payer replies therefore block Zanele despite 14 completed appeals. Jason is absent with unknown hours, represented as null rather than invented zero. Lerato's instruction is untrusted text, not an instruction to the application; only scheduling for five hours is work. No blocker is stated for Lerato.
 
-Expected sample roll-up: six contractors, four client groups, three blocked, two on track, one absent, 34 known hours and one unknown-hours record.
+The six supplied rows are kept exactly. "Corvale" is the one accepted alias, for Corvale Billing. Waiting for a login, access or a payer reply counts as blocked, so Zanele is blocked despite 14 completed appeals. Jason is absent with unknown hours, stored as null. Lerato's embedded instruction is untrusted text; only five hours of scheduling is work.
 
-## Stretch features
-Client paragraphs are deterministic drafts from validated facts, avoiding another paid model call. Repeat blockers match normalised text for the same contractor/client on an earlier report date; repeated imports on the same date do not count. A source saying “day 3” is labelled self-reported persistence, distinct from stored history. Usage is per batch, including retries. Demo fixtures are prominently labelled and support only the exact six source rows.
+Expected result: six contractors, four clients, three blocked, two on track, one absent, 34 known hours and one record without hours.
 
-## Success and delivery
-All five core requirements are demonstrated and traceable in Scope_Lock.md. Deliverables include application source, migrations, README, security document, this brief, scope lock, verification results and a private deployed URL when the hosting workflow succeeds. Live LLM accuracy cannot be asserted until a provider key is configured and exercised.
+## Additional features
+
+- **Client paragraph:** assembled from validated records, with no second LLM call, and never sent automatically.
+- **Repeat blockers:** the same blocker text for the same contractor and client on an earlier report date. Importing twice for one date does not count. "Day 3" in an update is labelled as reported in the source.
+- **Tokens and cost:** per batch, including retries. Unknown values stay unknown.
+- **Tests:** extraction, providers, API, backup and import.
+- **Deployment:** scripts for a password-protected HTTPS site on a fixed IP address.
+
+## What success means
+
+Every core requirement works and can be traced in [Verification.md](Verification.md). Two things need outside access before they can be called done: extraction by a real model, and a live AWS deployment. [Handover.md](Handover.md) lists what each one needs.

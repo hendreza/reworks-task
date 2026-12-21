@@ -1,0 +1,20 @@
+# Port 80: certificate challenges, and a redirect for everything else. HTTPS is in https.caddy,
+# which cert-hook.sh enables once a publicly trusted certificate exists.
+{
+	# Caddy would sign its own untrusted certificate for a bare IP. Certbot supplies ours.
+	auto_https off
+	# Browsers send no server name when the address is an IP.
+	default_sni {$REWORKS_PUBLIC_IP}
+}
+
+http://{$REWORKS_PUBLIC_IP} {
+	handle /.well-known/acme-challenge/* {
+		root * /var/lib/reworks-acme
+		file_server
+	}
+	handle {
+		redir https://{host}{uri} 308
+	}
+}
+
+import enabled/*.caddy

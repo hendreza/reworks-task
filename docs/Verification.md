@@ -1,29 +1,67 @@
-# EOD Digest — Verification
+# EOD Digest: verification
 
-20 December 2026. Tests use synthetic evaluation data.
+21 December 2026, branch `rebuild/python-typescript-aws`. All results are for the Python and TypeScript version. Results for the first version are in this file's history on `main`.
 
-| Check | Result | Evidence / limit |
-| --- | --- | --- |
-| Unit / extraction / adapter tests | 23 passed | `npm test`; includes strict schema, two-attempt cap, failure isolation, CSV, sample preservation and native adapter payloads. Provider responses are mocked. |
-| Isolated Worker + D1 integration | 15 passed | `npm run test:integration`; real local SQLite/D1 through Miniflare; outbound Gemini HTTP responses are simulated. |
-| TypeScript | Passed | `npm run typecheck`. |
-| Production build | Passed | Vinext builds all application and API routes; migrations copied into the deployment output. Final source is rebuilt during packaging. |
-| Browser sample import | Passed | Six original rows imported, six validated, 34 known hours, four clients, three blocked, two on track and one absent. |
-| Client summaries | Passed | Bright ABA draft includes Thandi and Lerato; copy reports success. |
-| Source / JSON review | Passed | Lerato source retains embedded instruction; expected JSON contains scheduling and five hours. This checks fixture presentation, not live-model resistance. |
-| Status / search | Passed | Blocked filter shows three rows; WinPharm search narrows to Naledi. |
-| Persistence / history | Passed | Reload preserves the selected batch; saved history shows six validated and zero demo tokens/cost. |
-| Ownership / security | Passed in integration | Anonymous production API requests rejected; other users cannot read/list/delete a batch; cross-site mutations, malformed bodies and over-limit input rejected. |
-| Repeat blockers | Passed in integration | Prior-day matching flags three; same-day imports do not imply repeated days; demo/live histories stay separate. |
-| Partial failure | Passed in integration | Valid row persists beside invalid sample or malformed mocked live output. Retry usage is included. |
-| Batch deletion | Passed in integration | Owned source rows cascade; inaccessible rows remain inaccessible. |
-| Real Gemini / OpenAI / Claude calls | Not performed | No real provider credential supplied. Adapter tests are not a substitute for a live smoke test. |
-| Mobile browser / assistive technology | Not performed | Responsive CSS and accessible labels/focus handling are implemented; no actual mobile-device or screen-reader certification claimed. |
+**In short:** the app works locally, from import to restore. Not yet done: a call to a real LLM, and a deployment to AWS.
 
-## Live smoke test after configuring Gemini
+## Requirements
 
-Set GEMINI_API_KEY as a server secret, confirm the model and free-tier eligibility in Google AI Studio, then create a Live LLM batch using the original sample. Review every field and status against the brief, check retry/failure states and token reporting, and confirm the source-instruction row cannot affect another record. Record observed outputs; do not replace them with expected fixtures.
+"Browser" means the automated run described under [Checks run](#checks-run).
 
-## Review limits
+| ID | Status | Where | Evidence | Still needed |
+| --- | --- | --- | --- | --- |
+| C1 Batch import | **Verified** | `ingest.py`, `samples.py`, `digest.tsx` | `test_original_six_rows_are_unchanged`, `test_text_and_csv_import`, `test_import_errors_are_actionable`, `test_csv_upload`; pasted and CSV imports in the browser | |
+| C2 LLM extraction | **Implemented; verification pending** | `providers.py`, `extraction.py` | `test_adapter_sends_fixed_prompt_and_only_this_row` and `test_provider_failures_are_safe_and_bounded` for all three providers, with canned replies | One batch with a real Gemini key on a confirmed free-tier project, including Lerato's row |
+| C3 Validation and resilience | **Verified** | `domain.py`, `extraction.py` | `test_schema_rejects`, `test_schema_failure_retries_once_and_counts_both_attempts`, `test_one_bad_row_does_not_lose_the_others`, `test_quota_failure_stops_the_batch_without_any_fallback`; a bad row beside a saved one in the browser | |
+| C4 Storage | **Verified** | `store.py`, `migrations/` | `test_sample_batch_is_stored_and_survives_a_restart`; refresh and API restart in the browser; new release in the rehearsal; `alembic check` finds no difference | |
+| C5 One-screen digest | **Verified** | `digest.tsx` | `test_sample_rollup`; browser: Bright ABA, Corvale Billing, Sunrise Pharmacy, Oakline Legal, with Thandi M, Zanele and Naledi blocked and first in their groups | |
+| N1 Client summary | **Verified** | `domain.py`, `api.py` | `test_client_summary`, `test_client_summary_uses_only_that_client`; drafted and copied in the browser | |
+| N2 Repeat blockers | **Verified** | `domain.py`, `store.py` | `test_repeat_blockers_match_contractor_client_and_normalised_text`, `test_repeat_blockers_need_an_earlier_report_date_and_the_same_mode`; three flagged in the browser on the next date | |
+| N3 Tokens and cost | **Verified** | `extraction.py`, `store.py` | `test_unknown_usage_or_rates_stay_unknown`, `test_live_batch_uses_the_provider_and_is_labelled_free_tier`; token counts were simulated | |
+| N4 Extraction test | **Verified** | `backend/tests/test_extraction.py` | `python -m pytest`: 131 passed | |
+| N5 Live on AWS | **Blocked** | `deploy/` | Scripts rehearsed locally, see below. Nothing is deployed | AWS access and approval to create billable resources |
+| H1 Hand-in | **Implemented; verification pending** | README, [demo.mp4](demo.mp4) | A real three-minute recording of the running app, with sample and simulated parts labelled | Push the branch and give the evaluator access |
 
-No penetration test or production security certification was performed. Prompt instructions and schema validation reduce risk but cannot prove source truth or guarantee resistance to every instruction attack. A production deployment must retain the trusted identity gateway described in the security document.
+The recording meets the brief's hand-in option. It does not complete N5, and nothing in it verifies C2.
+
+## Checks run
+
+Machine: Linux desktop, Intel i7-8700 (12 threads), 32 GB RAM, Python 3.14.10, Node.js 24.21.
+
+| Check | Result |
+| --- | --- |
+| `python -m pytest` | 131 passed |
+| `python -m mypy`, `python -m ruff check .` | No issues |
+| `alembic upgrade head`, `alembic check` | Applied; models and migrations match |
+| `npm run build` | Type check and build passed |
+| Browser run, Chromium 161 | 18 of 18 passed: empty state, sample, ordering, totals, labels, summary and copy, source and JSON, filters, search, focus, CSV, repeat blockers, bad row, quota failure, provider status, history and deletion, refresh and restart, no sideways scrolling at 1024, 768, 390 and 320 px, no console errors |
+| Light, dark and phone layouts | Looked at in screenshots |
+| `deploy/rehearse.sh` | Passed: first release, second release with data kept, broken release refused, rollback with newer data kept, restore from backup with the replaced file kept |
+| `tests/load_check.py` | Three batches of 50 rows of 1,900 characters, with browsing alongside: API process 92 MB idle, 102 MB at peak, no restarts, slowest page read 61 ms |
+
+The browser run was a one-off script and is not part of the repository.
+
+## Release gates
+
+| Gate | State |
+| --- | --- |
+| 1. Trusted HTTPS, renewal and password on the public IP | **Blocked** until there is a server. The API side is tested: missing, wrong, duplicated and old-platform identity headers are rejected (`test_requests_without_the_proxy_identity_are_rejected`) |
+| 2. Sample, CSV, summaries, history, review, inspection | **Verified** locally. Live Gemini pending. Free-only rules are tested in `test_free_only_mode_never_calls_a_paid_provider_or_unlisted_model` and `test_provider_gate` |
+| 3. 50 rows plus browsing on 1 GB | **Pending on the server.** 102 MB was measured on a 32 GB desktop, without Caddy or the operating system, so it is not a 1 GB test |
+| 4. Data survives refresh, restart, release and restore | **Verified** locally, including `test_backup_of_a_live_wal_database_restores_elsewhere`. The backup timer and snapshots have not run on a server |
+| 5. Release and rollback | **Verified** in the local rehearsal, which replaces systemd with a stand-in and leaves out Caddy, certificates, file ownership and firewalls |
+| 6. Cost and alerts | **Prepared.** Prices checked against AWS pages on 21 December 2026; the budget is in Terraform but not created |
+
+## Not tested
+
+- The Caddy configuration and the Terraform files have not been run through Caddy or Terraform. Neither tool was available on this machine.
+- Server setup, certificate issue and renewal, systemd units, firewalls and `check.sh`.
+- The AWS replacement steps in [deploy/README.md](../deploy/README.md).
+- Python 3.12, which Ubuntu 24.04 uses. The locked packages were checked against 3.12's requirements, but the tests ran on 3.14 only.
+- Real calls to Gemini, OpenAI or Claude, and so the accuracy of any model.
+- Importing a real export from the old hosted database. The import was tested with a database built from the old schema.
+- Physical phones and screen readers. No penetration test was done.
+
+## When a key is available
+
+Run the six original rows in live mode. Compare every field with the [expected result](../README.md#decisions-about-the-sample), confirm that Lerato's instruction changed nothing, and note the model, date and reported tokens here. Record what came back, even if it is wrong.

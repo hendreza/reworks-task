@@ -1,118 +1,147 @@
 # ReWorks EOD Digest
 
-A deliberately small full-stack implementation of [the supplied build test](docs/Original_Brief.md). Paste or upload contractor updates, extract one row at a time with an LLM, validate and save them, and review a client-grouped digest with blocked contractors first.
+Paste or upload contractors' end-of-day updates. An LLM turns each one into a checked record, and the app shows one page grouped by client with blocked contractors first. Built from [the supplied brief](docs/Original_Brief.md).
 
-**Provider configuration:** Gemini is the active default. OpenAI and Claude have native adapters and can be selected per batch when their keys are configured. No provider switch happens automatically. **No live provider key is included.** Sample mode uses fixed expected outputs for the exact six original rows; it is labelled throughout and is not evidence of real LLM accuracy.
+Python (FastAPI) backend, TypeScript (React) frontend, SQLite storage, and a small AWS Lightsail deployment without a domain.
 
-## Delivered scope
+**Status, 21 December 2026:** the app runs and is tested locally. It has not been deployed to AWS, and no real LLM has been called yet. [Verification](docs/Verification.md) lists each requirement with its evidence. [Watch the three-minute recording](docs/demo.mp4) (local run; the LLM in it is simulated).
 
-- Paste or upload UTF-8 `.txt` / `.csv` with an `EOD update` column.
-- Native Gemini, OpenAI and Claude HTTP APIs with structured JSON output.
-- Strict Zod validation and status/hour consistency; at most two attempts; independent failed-row review.
-- Durable SQLite storage through Cloudflare D1, versioned schema migrations, batch history and idempotent requests.
-- React dashboard grouped by client with blocked contractors first, filters and original-text/JSON inspection.
-- One-click factual client summaries and copy, historical repeat blockers, provider-reported tokens and optional estimated cost.
-- Authenticated private hosting, ownership checks, same-origin write protection, bounded inputs and daily live-batch limit.
+[App brief](docs/App_Brief.md) · [Scope lock](docs/Scope_Lock.md) · [Security](docs/Security_Document.md) · [Verification](docs/Verification.md) · [Handover](docs/Handover.md) · [Deploy and operate](deploy/README.md)
 
-[App brief](docs/App_Brief.md) · [Security document](docs/Security_Document.md) · [Scope lock](docs/Scope_Lock.md) · [Verification](docs/Verification.md)
+## Run it locally
 
-## Stack and layout
-
-TypeScript, React 19, Vinext/Vite, Cloudflare Workers, D1 (SQLite), Drizzle migrations, Zod. Native HTTP adapters avoid making the app dependent on one LLM SDK. No paid service account is required to exercise sample mode.
-
-| Location | Purpose |
-| --- | --- |
-| `app/digest.tsx`, `app/globals.css` | Dashboard and batch import |
-| `app/api/` | Authenticated API routes |
-| `lib/eod/providers.ts` | Fixed prompt and configurable native LLM adapters |
-| `lib/eod/domain.ts`, `extract.ts` | Schema, consistency, retries, usage and repeat matching |
-| `lib/eod/ingest.ts` | TXT and CSV parsing |
-| `db/schema.ts`, `drizzle/` | Persistent schema and migrations |
-| `data/sample-updates.txt` | Exact six supplied source rows |
-| `tests/`, `scripts/*tests.mjs` | Unit and isolated Worker/D1 integration tests |
-
-## Run locally
-
-Prerequisites: Node.js 22.13 or later (Node 24 was used), npm, and Python only if running the optional source-archive helper. The standalone application does not require a Python runtime.
+You need Python 3.12 or newer and Node.js 22.13 or newer. No key is needed for the sample.
 
 ```sh
+# Terminal 1: API on http://127.0.0.1:8000
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install --require-hashes -r requirements.lock -r requirements-dev.lock
+cp .env.example .env
+set -a; . ./.env; set +a
+.venv/bin/alembic upgrade head
+.venv/bin/uvicorn --factory eod.api:create_app --port 8000
+
+# Terminal 2: page on http://localhost:5173
+cd frontend
 npm ci
-cp .env.example .dev.vars
-npm run build
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_amused_christian_walker.sql
 npm run dev
 ```
 
-Open the URL printed by the dev command. On a normal local portable setup, use `/signin-with-chatgpt?return_to=/` for the starter's loopback-only mock sign-in. Managed development previews additionally use the fixed `local-preview` owner on a local host. Both are development-only. Hosted APIs require trusted gateway identity; there is no production anonymous fallback.
+Open http://localhost:5173 and choose **Try the six-row sample**. If port 8000 is taken, start the API on another port and run `REWORKS_API=http://127.0.0.1:PORT npm run dev`.
 
-The `.sites-runtime/` execution profile is machine-local and ignored. A fresh checkout defaults to portable execution. To reset a copied managed checkout for standalone use, remove that ignored directory before starting. Development and hosted D1 databases are separate. The migration above runs only against local data; do not replay an applied migration. Add new migrations for later schema changes.
+There is no password locally: the development server stands in for the production proxy and sends a fixed owner. Production has no such shortcut.
 
-To try without keys: choose **Try the six-row sample**, keep **Sample demo**, and create the digest. To test live extraction, set the appropriate key in `.dev.vars`, restart development and choose **Live LLM extraction**. Never put keys in `NEXT_PUBLIC_*` or the React bundle.
+## Sample or live
 
-## Provider settings
+| | Sample demo | Live |
+| --- | --- | --- |
+| Accepts | Only the exact six supplied rows; anything else is flagged | Any update |
+| Results from | Fixed expected records | The selected LLM, one row per request |
+| Key | None | Server key, plus free-tier confirmation for Gemini |
+| Tokens and cost | Zero | As reported by the provider; unknown stays "unknown" |
 
-| Provider | Key | Model setting | Default model |
-| --- | --- | --- | --- |
-| Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` | `gemini-3.8-flash` |
-| OpenAI | `OPENAI_API_KEY` | `OPENAI_MODEL` | `gpt-4o-mini` |
-| Claude | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` | `claude-sonnet-4-5` |
+The two never mix. Live extraction never falls back to sample results, another model or another provider.
 
-`LLM_PROVIDER` is `gemini` by default; use `openai` or `claude` to change the default selection. Each batch can explicitly choose any configured provider. The model must support the adapter's structured-output API. No external endpoint URL is accepted from the browser.
+### Turn on live extraction with Gemini's free tier
 
-Gemini uses the supported `generateContent` REST surface, `generationConfig.responseMimeType` and `responseJsonSchema`. No tools or browsing are enabled. OpenAI uses Chat Completions `response_format.json_schema`. Claude uses Messages `output_config.format` and the configurable `ANTHROPIC_VERSION` header.
+1. Create a key in Google AI Studio, in a project without billing.
+2. Check there that the project is on the free tier and has quota for the model.
+3. In `backend/.env` set `GEMINI_API_KEY`, and set `GEMINI_FREE_TIER_CONFIRMED=true`. Restart the API.
 
-The requested Gemini free tier is a provider project setting, not something this application can force. Check eligibility and the model's current quota in Google AI Studio. No billing upgrade or paid failover is performed. Provider 429 responses are flagged immediately rather than retried in a tight loop. Google free-tier data handling differs from the paid tier; use the supplied sample for the evaluation and review the terms before sending real contractor information.
+The confirmation is your statement. The app cannot check Google's billing: if billing is later linked to the project, the same model can cost money. Google may use free-tier inputs to improve its products, so read its [terms and pricing](https://ai.google.dev/gemini-api/docs/pricing) before sending real contractor or client information.
 
-Optional `{GEMINI|OPENAI|ANTHROPIC}_INPUT_USD_PER_MILLION` and `_OUTPUT_USD_PER_MILLION` determine the displayed cost estimate. Blank rates mean unknown. If the Gemini project is confirmed free, explicitly set both Gemini rates to `0`. The application sums all reported tokens, including retry attempts and Gemini thinking output. Cached-input pricing is not modelled separately, so configured input rates produce an approximation. Missing provider usage makes the total cost unknown even when a partial token count is available.
+### Settings
 
-## Sample decisions
+Templates: [backend/.env.example](backend/.env.example) locally, [deploy/app.env.example](deploy/app.env.example) on the server.
 
-Exactly six original rows are used. Corvale aliases to Corvale Billing; no other client alias is guessed. Waiting on access or payer replies counts as blocked. Jason has unknown hours (`null`), not an invented zero. Lerato's embedded instruction is retained as source data, flagged and never treated as system instructions. One row cannot mutate another row's record.
-
-The deterministic expected sample total is **6 contractors, 4 clients, 3 blocked, 2 on track, 1 absent and 34 known hours**. This is a documented interpretation, not a claim that an untested provider will always produce identical wording.
-
-Historical repeat matching is normalised case/punctuation text equality for the same contractor/client, on an earlier report date, within the most recent 1,000 stored valid updates for the same mode. Same-day duplicates do not imply repeat days. A source saying “day 3” is shown separately as self-reported persistence. Sample history cannot create a live repeat-blocker warning.
+| Name | Meaning |
+| --- | --- |
+| `REWORKS_OWNER`, `REWORKS_DB` | Owner of all saved data, and the database file. Required |
+| `LLM_PROVIDER` | Provider selected at first: `gemini`, `openai` or `claude` |
+| `LLM_ALLOW_PAID` | `false` blocks OpenAI and Claude on the server, even with keys present |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Key and default model |
+| `GEMINI_FREE_MODELS` | The only Gemini models that may be used. Update it as Google's free tier changes |
+| `GEMINI_FREE_TIER_CONFIRMED` | `true` after the check above |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional and paid |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_VERSION` | Optional and paid |
+| `OPENAI_…` and `ANTHROPIC_…_USD_PER_MILLION` | Token rates for cost estimates. Blank means the cost is shown as unknown |
 
 ## Tests
 
 ```sh
-npm test
-npm run test:integration
-npm run typecheck
-npm run build
+cd backend
+.venv/bin/python -m pytest            # extraction, providers, API, backup and import
+.venv/bin/python -m mypy
+.venv/bin/python -m ruff check .
+.venv/bin/python tests/load_check.py  # memory with 50-row batches
+cd ../frontend && npm run build       # type check and production build
+cd .. && deploy/rehearse.sh           # release, rollback and restore, after the build
 ```
 
-Unit tests exercise each native HTTP adapter using synthetic responses. Integration tests run the API in an isolated Miniflare Worker with a real local D1 database and a mocked outbound Gemini service. These tests do not call an external LLM or incur token charges. Browser QA is recorded in the verification document. A live-model smoke test remains required after configuring an actual key.
+The tests replace the provider's network with canned replies. They need no key and prove nothing about a real model's accuracy.
 
-## API
+To try live mode without a key, run `REWORKS_OWNER=local-dev REWORKS_DB=/tmp/mock.sqlite .venv/bin/python tests/mock_server.py` in `backend` instead of the API. It is the real app with a simulated Gemini.
 
-All routes require the trusted `oai-authenticated-user-id` gateway header in production. A direct-origin deployment without a gateway that strips spoofed identity headers is not safe.
+## How it is built
 
-| Method | Route | Behavior |
-| --- | --- | --- |
-| GET | `/api/config` | Safe configured-provider metadata, never secrets |
-| GET / POST | `/api/batches` | List the newest 50 owned batches / create a batch |
-| GET / DELETE | `/api/batches/:id` | Owned batch detail / cascade deletion |
-| POST | `/api/batches/:id/summary` | Draft a paragraph for `{ "client": "Bright ABA" }` |
+| Path | Purpose |
+| --- | --- |
+| `backend/eod/providers.py` | Fixed prompt, the Gemini, OpenAI and Claude adapters, and the free/paid gate |
+| `backend/eod/extraction.py`, `domain.py` | Record schema, retry, client names, repeat blockers, summaries |
+| `backend/eod/ingest.py`, `samples.py` | TXT and CSV parsing; the six sample rows and their expected results |
+| `backend/eod/store.py`, `backend/migrations/` | SQLite access and Alembic migrations |
+| `backend/eod/security.py`, `api.py` | Owner check, request limits, routes |
+| `backend/eod/maintenance.py` | Backup, restore, counts and import of old data |
+| `frontend/src/` | Dashboard |
+| `deploy/` | Terraform, Caddy, systemd, release and recovery scripts |
+| `data/sample-updates.txt` | The six supplied rows, unchanged |
 
-Batch POST fields: `text`, `format` (`text` or `csv`), `report_date` (`YYYY-MM-DD`), `mode` (`live` or `demo`), `provider` (`gemini`, `openai`, `claude`), and `request_key` (UUID). Mutations use JSON and reject cross-site origins. Limits are 100 KB request body, 50 rows, 2,000 characters/row, two attempts/row, three concurrent rows, a 20-second provider timeout and ten live batches/user in 24 hours.
+### API
 
-Processing runs inside the request and saves rows incrementally. A disconnected or interrupted process is not a durable background queue. The UI preserves saved progress and labels stale pending batches after 15 minutes. Reimport pending rows rather than assuming a cancelled request completed. Zero validated rows, partial success and provider-key failures are all explicit states.
+Every route except health needs the owner identity that Caddy adds after the password check.
 
-## Deployment and hand-in
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/health` | `{"status": "ok"}`, nothing else |
+| `GET /api/config` | Provider names, models and status. Never keys |
+| `GET /api/batches`, `POST /api/batches` | Newest 50 batches; create one |
+| `GET /api/batches/{id}`, `DELETE /api/batches/{id}` | One batch; delete it with its rows |
+| `POST /api/batches/{id}/summary` | Draft paragraph for `{"client": "Bright ABA"}` |
 
-The project includes `.openai/hosting.json` for private Sites deployment. Production D1 migrations are applied by that workflow. Production secrets are configured through the host's server environment and take effect on the next deployment. The initial audience stays owner-private; do not submit the URL as publicly accessible without first arranging evaluator access. The connected source repository is hosted by the application platform, not a newly created public GitHub repository.
+Create a batch with `text`, `format` (`text` or `csv`), `report_date` (`YYYY-MM-DD`), `mode` (`demo` or `live`), `provider`, optional `model`, and `request_key` (a UUID; repeating it returns the first batch instead of processing again).
 
-`docs/Handover.md` records the actual deployment URL, repository reference and remaining verification steps when available. For another host, retain an equivalent trusted authentication boundary and persistent SQLite/D1 adapter. A static-only Netlify frontend cannot run this backend by itself.
+Changed from the original API: identity comes from Caddy instead of the ChatGPT sign-in, `model` and `/api/health` are new, and batches carry a `billing` label.
 
-## Deliberate exclusions
+### Dependency locks
 
-No registration/password system, team administration, CRM, payroll, invoicing, email/WhatsApp/Slack sending, background schedules, semantic blocker search, OCR/PDF import, production SLA or compliance certification. Client summaries are deterministic drafts from validated data, not another paid LLM request. Schema checks and injection warnings reduce risk; they cannot guarantee factual correctness.
+`package-lock.json` locks the frontend. The Python locks include hashes. To update them, with `pip-tools` installed, run in `backend`:
 
-## Primary technical references
+```sh
+export CUSTOM_COMPILE_COMMAND="see README: Dependency locks"
+pip-compile --upgrade --strip-extras --generate-hashes --no-emit-index-url -o requirements.lock pyproject.toml
+printf -- '-c requirements.lock\nmypy>=1.14\npytest>=8.3\nruff>=0.9\n' |
+  pip-compile --upgrade --strip-extras --generate-hashes --no-emit-index-url -o requirements-dev.lock -
+```
 
-Checked 20 December 2026:
+## Decisions about the sample
 
-- [Gemini REST generation](https://ai.google.dev/api/generate-content), [model](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash), [pricing and data handling](https://ai.google.dev/gemini-api/docs/pricing).
-- [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
-- [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
+- "Corvale" means Corvale Billing. No other client name is guessed.
+- Waiting for access or a payer reply counts as blocked, even when other work was done. Zanele is therefore blocked.
+- Jason is absent and his hours are unknown, not zero.
+- Lerato's row contains an instruction to change every record. It is kept as source text, flagged, and has no effect on other rows.
+- "Day 3" in Naledi's update is shown as reported in the source. A repeat blocker needs the same blocker on an earlier stored report date.
+
+Expected result: 6 contractors, 4 clients, 3 blocked, 2 on track, 1 absent, 34 known hours.
+
+## Limits
+
+- 100 KB per request, 50 rows per batch, 2,000 characters per row, 3 rows at a time, 2 attempts per row, 20 seconds per attempt, and 10 live batches in 24 hours. Deleting a batch does not reset the last one.
+- Processing happens inside the request. Finished rows are saved as they complete, but an interrupted batch does not resume. Import its unfinished rows again.
+- Schema checks catch malformed records, not wrong facts. Review a summary before sending it.
+- One owner, one server. Releases and failures mean downtime.
+- The latest 1,000 valid updates are searched for repeat blockers.
+
+## Deployment
+
+One 1 GB Lightsail server in us-east-1, at about **$8–10 a month** before tax (checked 21 December 2026): $7 for the server plus snapshots. HTTPS uses a free Let's Encrypt certificate for the server's IP address. [deploy/README.md](deploy/README.md) covers cost, first deployment, releases, rollback, certificates, backups and recovery.

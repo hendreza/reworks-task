@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (ignored by Git). No application secrets belong here.
+operator_cidr  = "203.0.113.7/32"
+ssh_public_key = "ssh-ed25519 AAAA... operator"
+alert_email    = "alerts@example.com"

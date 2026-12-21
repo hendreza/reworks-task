@@ -1,38 +1,49 @@
-# EOD Digest — Scope Lock
-Version 1.0 · 20 December 2026 · Baseline: attached AI_Developer_Build_Test.md
+# EOD Digest: scope lock
 
-## Locked definition of complete
-“Full application” means all five core requirements and the five named stretch items below, with security controls necessary for this small test. It does not mean a general contractor-management SaaS. Preserve exactly the six supplied sample rows. Complete core work before stretch work. Any new feature requires an explicit change to this baseline; do not silently expand the product.
+Version 2.0 · 21 December 2026 · Baseline: [Original_Brief.md](Original_Brief.md)
 
-| ID | Requirement | Acceptance criterion |
+## What "complete" means
+
+All five core requirements and all five stretch items below, plus the security and recovery a small private tool needs. It does not mean a contractor-management product. The six supplied rows stay exactly as given. Any new feature needs an explicit change to this document.
+
+Version 2 changes the technology, sign-in and hosting only. The stretch items were called S1–S5 in version 1.
+
+| ID | Requirement | Accepted when |
 | --- | --- | --- |
-| C1 | Batch ingest | Paste newline-delimited updates or upload UTF-8 TXT/CSV. All six original rows can be imported unchanged. Invalid file/input errors are actionable. |
-| C2 | LLM extraction | Live mode calls the explicitly selected provider (Gemini active default; OpenAI/Claude available) for each update and produces contractor, client, hours, tasks_done, status and blockers. Demo fixtures never count as proof of live extraction. |
-| C3 | Validation and resilience | Strict schema and consistency rules. Retry at most once; exhausted failures appear in a review queue. Other rows persist and display. |
-| C4 | Persistent storage | SQLite-compatible D1 stores batches, source rows, validated output/failures, report dates and usage. Refreshing the browser retains the selected saved batch. |
-| C5 | One-screen digest | Group by canonical client; blocked contractors precede other contractors in each group. Status, tasks, hours, blockers and failed-row count are visible. |
-| S1 | Client summary | One click generates a client-ready paragraph from validated records; it is reviewable and copyable, never automatically sent. |
-| S2 | Repeat blockers | Flag same normalised blocker for same contractor/client on a distinct earlier report date, within the most recent 1,000 valid updates for the same mode. “Day 3” is labelled source-reported, not invented stored history. |
-| S3 | Cost log | Persist provider-reported input/output tokens including retries. Estimate USD using explicitly configured rates; show unknown when usage/rates are unavailable. Demo has zero usage. |
-| S4 | Extraction tests | Automated tests cover extraction success/failure, retry and injection-sensitive sample behavior. Integration/browser verification recorded separately. |
-| S5 | Deployment | Publish through equivalent managed hosting. Keep the initial audience owner-private; evaluator access requires a later explicit sharing decision. |
-| H1 | Hand-in | Source checkout/archive and README plus deployed URL. A public GitHub repository is not silently created; platform source repository access is identified in the handover. |
+| C1 | Batch import | Updates can be pasted one per line or uploaded as UTF-8 TXT or CSV. All six original rows import unchanged. Errors say what to fix. |
+| C2 | LLM extraction | Live mode calls the selected provider for each update and returns contractor, client, hours, tasks done, status and blockers. Sample results never count as proof of live extraction. |
+| C3 | Validation | Strict schema and consistency rules, at most one retry, failures listed for review, other rows saved. |
+| C4 | Storage | SQLite keeps batches, source rows, results or failures, report dates and usage through a refresh, restart and new release. |
+| C5 | One-screen digest | Grouped by client, blocked contractors first in each group. |
+| N1 | Client summary | One click drafts a paragraph from that client's validated records. It can be reviewed and copied, and is never sent. |
+| N2 | Repeat blockers | Same normalised blocker, contractor and client on an earlier report date, within the latest 1,000 valid updates of the same mode. |
+| N3 | Tokens and cost | Provider-reported tokens including retries. Cost only from configured rates; otherwise unknown. Sample batches show zero. |
+| N4 | Extraction test | Automated tests cover success, failure, retry and the embedded instruction. |
+| N5 | Deployment | Live on AWS over trusted HTTPS, with a password, on a fixed IP address. |
+| H1 | Hand-in | Repository link, README, and a live URL or three-minute recording. |
 
-## Input and interpretation contract
-TXT: one non-empty line per row. CSV: header `EOD update`; fields may be quoted and include commas/newlines. Maximum 100 KB request body, 50 rows, 2,000 characters per row. Markdown tables, PDFs, spreadsheets, OCR and arbitrary document extraction are excluded. Report date is explicit, defaults to the Johannesburg date. Six original samples are in data/sample-updates.txt.
+## Input and record rules
 
-`status` is exactly `on track`, `blocked` or `absent`. Hours are finite numbers between zero and 24, or null when unknown. Completed work and pending dependencies can coexist; a stated dependency means blocked. Corvale aliases to Corvale Billing. No other client alias is guessed. `tasks_done` and `blockers` are string arrays. Unknown contractor/client or contradictory records are flagged rather than invented. The word “retry” means at most two extraction attempts per row, not an unbounded queue.
+- **TXT:** one non-empty line per update. **CSV:** an `EOD update` column; quoted commas, quotes and line breaks are allowed.
+- **Limits:** 100 KB per request, 50 rows, 2,000 characters per row, 2 attempts per row, 20 seconds per attempt, 3 rows at once, 10 live batches in 24 hours.
+- **Report date:** always explicit; starts as today's date in Johannesburg.
+- **Status:** exactly `on track`, `blocked` or `absent`. Blocked needs a stated blocker. Absent cannot have work or hours above zero.
+- **Hours:** a number from 0 to 24, or null when not stated.
+- **Client names:** "Corvale" becomes Corvale Billing. Nothing else is guessed.
+- Records with a missing name or contradictions are flagged, never filled in.
 
-## Boundaries
-Included supporting behavior: trusted host authentication, ownership checks, request limits, idempotency, batch history, failed-row review, filtering, source/JSON inspection, copy summary, batch deletion and responsive layout. Excluded: new registration/password system, roles/teams/multi-tenant administration, contractor portal, CRM, email/WhatsApp/Slack ingestion or sending, payroll/invoicing, billing, scheduled jobs, notifications, uploads beyond TXT/CSV, semantic/fuzzy blocker search, analytics beyond the digest, infrastructure SLA and compliance certification.
+## Technology boundary
 
-## Fastest delivery estimate
-| Work | Planning estimate |
+| Included | Not included |
 | --- | --- |
-| Security document | 10–15 minutes |
-| App brief | 5–10 minutes |
-| Scope lock | 5–10 minutes |
-| Complete scoped implementation and verification | 2–4 hours |
-| Credentials / external access | Depends on availability; does not prevent building the integration |
+| FastAPI, React static files, SQLite, Caddy, systemd | Containers, queues, Redis, a managed database, a CDN, serverless |
+| Gemini free tier; OpenAI and Claude when explicitly allowed | Other providers, local models, automatic fallback |
+| One owner and one password | Accounts, roles, registration |
+| One Lightsail server, daily backups and snapshots, email cost alerts | Spot, staging, high availability, paid monitoring, a domain |
+| One-owner import from an old D1 export | Automatic copying from the old hosted app |
 
-These are initial estimates, not elapsed-time guarantees. The user's priority is the shortest complete delivery. API credentials, live-provider accuracy and evaluator access remain explicit handover items if unavailable; no feature is claimed verified merely because code exists.
+Batches run inside the request. Rows are saved as they finish; an interrupted batch is labelled, not resumed.
+
+## Product exclusions
+
+CRM, payroll, invoicing, email or chat integrations, scheduled jobs for users, notifications, teams, a contractor portal, PDF, spreadsheet or image import, semantic or fuzzy blocker matching, analytics beyond the digest, uptime guarantees and compliance certification.

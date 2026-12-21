@@ -1,33 +1,48 @@
-# EOD Digest — Security Document
-Version 1.0 · 20 December 2026 · Scope: AI_Developer_Build_Test.md
+# EOD Digest: security document
 
-## Security boundary
-This is a small, single-account evaluation tool. The hosted application stays owner-private behind ChatGPT sign-in. It does not introduce a separate user-management system. Production API operations require a platform-injected user ID; every stored query is constrained to that ID. Managed development previews use a fixed local owner only in development builds; no such fallback exists in production. The hosting gateway must strip spoofed identity headers. Do not expose the origin directly or deploy this code without an equivalent trusted authentication gateway.
+Version 2.0 · 21 December 2026
+
+## Who can get in
+
+This is a private tool for one owner. The old app trusted an identity header from ChatGPT's hosting. AWS has no such gateway, so version 2 replaces it:
+
+1. Caddy is the only public entry. It serves HTTPS and asks for a user name and password for the page and every API route. Only certificate challenges are open, on port 80; everything else there redirects to HTTPS.
+2. After the password check, Caddy overwrites the `X-Reworks-Owner` header with the configured owner. A value sent by a visitor is discarded.
+3. The API listens on `127.0.0.1` only and rejects requests that do not carry exactly that one owner. It will not start without an owner configured. The host firewall and the Lightsail firewall both keep its port closed.
+4. Every database query is limited to that owner.
+
+If the API is ever reachable without Caddy in front, this protection is gone. Someone with shell access to the server can also bypass it.
 
 ## Data flow
-A signed-in account manager pastes text or selects a UTF-8 text/CSV file. The browser sends text to the same-origin API. The server splits rows, calls the configured LLM once per row, validates the result, and persists source text, validated data or a safe failure reason, usage and processing state in D1 (SQLite). The dashboard reads only the signed-in user's batches. Client summaries are assembled from validated records; they are never sent automatically.
 
-## Controls
-| Risk | Implemented control | Remaining limit |
+The browser sends text to the API on the same address. The server splits the rows and, in live mode, sends each one to the selected LLM. It stores the source text, the checked record or a safe failure reason, and usage in SQLite. Summaries are built from stored records and never sent.
+
+## Risks and controls
+
+| Risk | Control | What remains |
 | --- | --- | --- |
-| Embedded instructions | Fixed system prompt; one isolated row per request; untrusted text encoded as JSON in a user message; no tools, browsing or side effects; suspicious instruction warning | A model can still extract a wrong fact. Schema validation cannot prove truth. Account managers review results before sharing. |
-| Malformed or contradictory extraction | Strict Zod schema; finite 0–24 hours or null; three allowed statuses; blocker/status and absence consistency; at most two attempts; flag failed rows independently | Valid but inaccurate output needs human review. |
-| Script / SQL injection | React text rendering; no raw HTML rendering; parameterised D1 statements; no executable uploads | Browser extensions and a compromised hosting account are outside this application's boundary. |
-| Unauthorised access | Trusted platform identity required by APIs; ownership checked in every database operation; private site audience | A public deployment requires an equivalent authenticated gateway. Client names are not an access boundary. |
-| Cross-site writes | JSON content type; reject cross-site requests and mismatched Origin on mutations; no permissive CORS | Same-origin script compromise remains a risk. |
-| Credential leakage | LLM secret only in server environment; no browser key entry; no keys or runtime data in Git; safe error messages | Hosting administrators can manage runtime secrets. |
-| Excessive usage | 100 KB request cap, 50 rows/batch, 2,000 characters/row, two attempts/row, 20-second provider timeout, three-row concurrency, ten live batches/user/day | A request can consume paid usage even if a provider or network fails. Provider-side budget limits remain recommended. |
-| Duplicate requests | Client-generated idempotency key and database uniqueness; retries return the original batch | A new deliberate import is a new batch. |
-| Sensitive raw content | Raw updates stored server-side for review; no raw data in ordinary logs; no analytics/tracking added | The explicitly selected LLM receives each live row. Gemini is the active default; OpenAI and Claude are available when configured. Gemini free-tier inputs may be used to improve provider products; review current terms before entering real contractor/client information. |
+| Instructions hidden in an update | Fixed prompt; one row per request, passed as data; no tools or browsing; suspicious rows are flagged | A model can still get a fact wrong. People review before sharing |
+| Malformed or contradictory output | Strict schema and consistency rules; one retry; failed rows listed | Valid but wrong output needs a person |
+| Password guessing | bcrypt hash, HTTPS only | No lockout. Use a long random password |
+| Script or SQL injection | React escaping, no raw HTML, parameterised queries, content security policy | A compromised browser extension |
+| Requests from other sites | JSON only; cross-site and wrong-origin writes rejected; no CORS | |
+| Leaked secrets | Keys and hash only in `/etc/reworks`, readable by root and the service; not in Git, builds, Terraform or logs | A server administrator can read them. Snapshots contain them too |
+| Unexpected LLM cost | Paid providers refused on the server unless allowed; Gemini limited to listed models and confirmed free tier; no fallback; 10 live batches a day, not reset by deleting | The app cannot see Google's billing. Linking billing to the project can cause charges |
+| Overload | Limits on body size, rows, length, time and parallel rows | One small server; no protection against a flood of traffic |
+| Repeated requests | A unique key per request, enforced by the database | A new import is a new batch |
+| Expired certificate | Automatic renewal at half of its six-day life; `check.sh` warns below 48 hours | Nobody is alerted unless the check is run |
+| Lost data | Checked daily copy, daily snapshot, tested restore | Up to about a day of data |
 
-## Storage and operations
-D1 migrations are schema-only and versioned. Browser storage is not used for business records. Hosted TLS and storage protections are platform responsibilities; the application does not claim its own encryption-at-rest implementation. The owner can delete a batch, cascading its row data. There is no automatic retention job, backup UI, or recovery guarantee in this test scope. Choose a retention policy before operational use.
+## Sensitive content
 
-The cost log records provider-reported tokens across attempts. USD cost is an estimate only when explicit per-million-token rates are configured; it is not an invoice. Demo fixtures perform no LLM calls and report zero tokens and cost. Live extraction never silently falls back to fixtures. Refusals, malformed output, timeouts and provider errors become row failures without exposing provider error bodies.
+- Updates can contain personal and client information, including absence through illness. They are stored unencrypted by the app; disk protection is AWS's.
+- In live mode the selected provider receives each update. **Google may use free-tier inputs to improve its products.** Decide whether that is acceptable before using real updates.
+- Application and proxy logs contain no request bodies, updates, keys or passwords. Provider error text is not stored or shown.
+- Deleting a batch removes its rows from the live database. Copies stay in backups and snapshots for about seven days, and in manual snapshots until those are deleted.
+- There is no automatic deletion of old batches. Choose a retention period before regular use.
 
-## Verification and handover
-Automated extraction tests cover schema failure/retry, row isolation, injection handling, usage and demo separation. Integration and browser checks are recorded separately in docs/Verification.md. No penetration test, compliance certification, legal opinion, guaranteed prompt-injection immunity or live-provider accuracy claim is made. Real LLM verification requires a configured key and is identified explicitly in the handover.
+## Not claimed
 
-## Provider references
+No penetration test, compliance certification or guarantee against prompt injection. The Caddy, firewall and certificate setup has not run on a real server yet; [Verification.md](Verification.md) shows what was tested. After changing the password, restart Caddy and store the new hash only in `/etc/reworks/caddy.env`.
 
-Checked 20 December 2026: [Gemini pricing and data use](https://ai.google.dev/gemini-api/docs/pricing), [Gemini REST API](https://ai.google.dev/api/generate-content), [OpenAI structured output](https://developers.openai.com/api/docs/guides/structured-outputs), [Claude structured output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs). These references do not constitute an application security audit.
+Provider references, checked 21 December 2026: [Gemini pricing and data use](https://ai.google.dev/gemini-api/docs/pricing), [Gemini billing](https://ai.google.dev/gemini-api/docs/billing), [Caddy basic authentication](https://caddyserver.com/docs/caddyfile/directives/basic_auth).

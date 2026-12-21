@@ -1,0 +1,23 @@
+[Unit]
+Description=ReWorks EOD Digest API
+After=network.target
+
+[Service]
+User=reworks
+Group=reworks
+WorkingDirectory=/opt/reworks/current/backend
+EnvironmentFile=/etc/reworks/app.env
+ExecStart=/opt/reworks/current/.venv/bin/python -m uvicorn --factory eod.api:create_app --host 127.0.0.1 --port 8000 --forwarded-allow-ips 127.0.0.1 --no-access-log --timeout-graceful-shutdown 60
+Restart=always
+RestartSec=3
+TimeoutStopSec=75
+StateDirectory=reworks
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

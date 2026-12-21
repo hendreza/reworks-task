@@ -1,0 +1,11 @@
+[Unit]
+Description=ReWorks EOD Digest database backup
+
+[Service]
+Type=oneshot
+User=reworks
+Group=reworks
+WorkingDirectory=/opt/reworks/current/backend
+EnvironmentFile=/etc/reworks/app.env
+ExecStart=/opt/reworks/current/.venv/bin/python -m eod.maintenance backup --dir /var/lib/reworks/backups --keep 7
+UMask=0077
