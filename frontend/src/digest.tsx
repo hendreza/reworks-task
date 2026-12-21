@@ -684,8 +684,9 @@ export default function Digest() {
       setConfig(c);
       setBatches(h.batches);
       const selected = new URLSearchParams(window.location.search).get("batch");
-      if (selected || h.batches[0])
-        await selectBatch(selected ?? h.batches[0].id, false);
+      // A saved link can point to a deleted batch; say so, but still open the newest one.
+      const opened = selected !== null && (await selectBatch(selected, false));
+      if (!opened && h.batches[0]) await selectBatch(h.batches[0].id, false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -706,8 +707,10 @@ export default function Digest() {
       const u = new URL(window.location.href);
       u.searchParams.set("batch", id);
       window.history.replaceState({}, "", u);
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     } finally {
       setRefreshing(false);
     }

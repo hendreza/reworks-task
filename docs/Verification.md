@@ -35,7 +35,7 @@ Machine: Linux desktop, Intel i7-8700 (12 threads), 32 GB RAM, Python 3.14.10 an
 | `python -m mypy`, `python -m ruff check .` | No issues |
 | `alembic upgrade head`, `alembic check` | Applied; models and migrations match |
 | `npm run build` | Type check and build passed |
-| Browser run, Chromium 161 | 18 of 18 passed, and again after the last code change: empty state, sample, ordering, totals, labels, summary and copy, source and JSON, filters, search, focus, CSV, repeat blockers, bad row, quota failure, provider status, history and deletion, refresh and restart, no sideways scrolling at 1024, 768, 390 and 320 px, no console errors |
+| Browser run, Chromium 161 | 19 of 19 passed after the last code change: empty state, sample, ordering, totals, labels, summary and copy, source and JSON, filters, search, focus, CSV, repeat blockers, bad row, quota failure, provider status, history and deletion, a link to a deleted batch, refresh and restart, no sideways scrolling at 1024, 768, 390 and 320 px, no console errors |
 | The same browser run through Caddy | 18 of 18 passed over HTTPS with the password and the production security headers |
 | `deploy/test-proxy.sh`, Caddy 2.11.9 | Passed: password on the page, files and every API route; forged identity useless or replaced; other sites and host names refused; HTTP only redirects or answers certificate challenges; renewed certificate served after a reload; no passwords or updates in the logs. The test fails when the identity rule is removed |
 | Terraform 1.17.3, AWS provider 6.75.0 | `fmt` and `validate` passed. A plan with a mocked AWS showed the $7 bundle, 01:00 UTC snapshots, ports 80 and 443 open, SSH limited to one range and three budget alerts; SSH open to everyone was refused |
