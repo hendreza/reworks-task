@@ -133,7 +133,7 @@ printf -- '-c requirements.lock\nmypy>=1.14\npytest>=8.3\nruff>=0.9\n' |
 - Waiting for access or a payer reply counts as blocked, even when other work was done. Zanele is therefore blocked.
 - Jason is absent and his hours are unknown, not zero.
 - Lerato's row contains an instruction to change every record. It is kept as source text, flagged, and has no effect on other rows.
-- "Day 3" in Naledi's update is shown as reported in the source. A repeat blocker needs the same blocker on an earlier stored report date.
+- "Day 3" in Naledi's update is shown as reported in the source. A repeat blocker needs the same blocker on an earlier stored report date. A day count at its end is ignored, so "(day 4)" matches "(day 3)".
 
 Expected result: 6 contractors, 4 clients, 3 blocked, 2 on track, 1 absent, 34 known hours.
 

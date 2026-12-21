@@ -129,6 +129,20 @@ def test_repeat_blockers_match_contractor_client_and_normalised_text():
     assert repeated_blockers(row, {(shouted[0], "other", shouted[2])}) == []
 
 
+@pytest.mark.parametrize(
+    ("earlier", "today", "same"),
+    [
+        ("No access to WinPharm (day 3)", "No access to WinPharm (day 4)", True),
+        ("No access to WinPharm", "No access to WinPharm - Day 2.", True),
+        ("No day 2 training login", "No day 3 training login", False),
+        ("Day 3", "Day 4", False),
+    ],
+)
+def test_repeat_blockers_ignore_only_a_closing_day_count(earlier, today, same):
+    row = SAMPLE_RESULTS[2].model_copy(update={"blockers": [today]})
+    assert repeated_blockers(row, {blocker_key(row, earlier)}) == ([today] if same else [])
+
+
 def test_client_summary():
     assert client_summary("Bright ABA", SAMPLE_RESULTS) == (
         "Bright ABA — 13 known hours reported. Thandi M: Finished 12 intake calls; Sent 3 auth requests to Aetna. "

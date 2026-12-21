@@ -78,7 +78,10 @@ def self_reported_days(raw: str) -> int | None:
 
 
 def blocker_key(record: Extraction, blocker: str) -> tuple[str, str, str]:
-    return normalise(record.contractor), normalise(record.client), normalise(blocker)
+    # A running count such as "(day 3)" changes daily while the blocker stays the same.
+    # shortcut: only a closing "day N" is ignored, extend when updates word the count differently.
+    same_blocker = re.sub(r" day \d{1,4}$", "", normalise(blocker))
+    return normalise(record.contractor), normalise(record.client), same_blocker
 
 
 def repeated_blockers(current: Extraction, history: set[tuple[str, str, str]]) -> list[str]:

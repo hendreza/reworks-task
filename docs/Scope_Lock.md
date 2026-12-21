@@ -16,7 +16,7 @@ Version 2 changes the technology, sign-in and hosting only. The stretch items we
 | C4 | Storage | SQLite keeps batches, source rows, results or failures, report dates and usage through a refresh, restart and new release. |
 | C5 | One-screen digest | Grouped by client, blocked contractors first in each group. |
 | N1 | Client summary | One click drafts a paragraph from that client's validated records. It can be reviewed and copied, and is never sent. |
-| N2 | Repeat blockers | Same normalised blocker, contractor and client on an earlier report date, within the latest 1,000 valid updates of the same mode. |
+| N2 | Repeat blockers | Same normalised blocker, contractor and client on an earlier report date, ignoring a closing "day N", within the latest 1,000 valid updates of the same mode. |
 | N3 | Tokens and cost | Provider-reported tokens including retries. Cost only from configured rates; otherwise unknown. Sample batches show zero. |
 | N4 | Extraction test | Automated tests cover success, failure, retry and the embedded instruction. |
 | N5 | Deployment | Live on AWS over trusted HTTPS, with a password, on a fixed IP address. |
