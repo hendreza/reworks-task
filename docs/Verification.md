@@ -43,7 +43,8 @@ Machine: Linux desktop, Intel i7-8700 (12 threads), 32 GB RAM, Python 3.14.10 an
 | `deploy/rehearse.sh` | Passed: first release, second release with data kept, broken release refused, rollback with newer data kept, restore from backup with the replaced file kept |
 | API with its production flags, sent the headers Caddy adds | Same-origin write accepted (201); another origin and plain HTTP refused (403); no identity refused (401); update text absent from the log |
 | Secrets in the public repository | None found in any commit on either branch: no keys, passwords, hashes, private keys, AWS account number or operator address. Commits show the author's email address |
-| README steps in a fresh clone | Installed from the locks, sample imported (6 of 6), the build and the tests passed (131 at that time) |
+| README steps in a fresh, signed-out clone from GitHub | Installed from the locks, sample imported (6 of 6), the build and 141 tests passed |
+| Known security issues in the locked packages | None in the 34 Python packages (OSV) or the frontend packages (`npm audit`). Vite, used only for development and builds, was updated because its previous version had some |
 | `tests/load_check.py` | Three batches of 50 rows of 1,900 characters, with browsing alongside. API process at peak: 102 MB on Python 3.14, 90 MB on 3.12. No restarts; slowest page read 74 ms |
 
 The browser run was a one-off script and is not part of the repository.
@@ -56,7 +57,7 @@ Lightsail in us-east-1: 1 GB, Ubuntu 24.04, Python 3.12.3, Caddy 2.11.9, Certbot
 | --- | --- |
 | Certificate | Let's Encrypt, for the IP address, valid 21 to 27 December. Trusted by curl and Chromium without exceptions. A real renewal, started by hand, issued a new certificate and Caddy served it at once. The timer is active |
 | Access from outside | No password, a wrong password or a forged identity: 401. Correct password: 200. HTTP redirects. The API port is closed |
-| Browser | Sample imported with the expected totals, summary drafted, data kept through a server restart, phone width, no page errors |
+| Browser | Every requirement C1–C5 and N1–N3 again on the live site: TXT, CSV and pasted imports, totals, order, summary and copy, source and JSON, filter and search, usage, repeat blockers, a bad row beside a saved one, a server restart, history and phone widths. No page errors. In sample mode, except for the saved Gemini batch |
 | 50-row batches on 1 GB | Three simulated batches with browsing alongside, run as a second copy next to the live app: at least 433 MB stayed free, no restarts, no out-of-memory kills, slowest page read 94 ms |
 | Release and rollback | Second release, rollback and return, each with the saved batch intact |
 | Backup | The scheduled job, started by hand, made and checked a backup; the timer runs it daily at 00:30 UTC |
@@ -97,7 +98,7 @@ Lightsail in us-east-1: 1 GB, Ubuntu 24.04, Python 3.12.3, Caddy 2.11.9, Certbot
 | 3. 50 rows plus browsing on 1 GB | **Verified** on the 1 GB server, with a simulated LLM |
 | 4. Data survives refresh, restart, release and restore | **Verified** locally, including `test_backup_of_a_live_wal_database_restores_elsewhere`. Restart, release and restore were also checked on the live site. The first automatic snapshot is due on 22 December |
 | 5. Release and rollback | **Verified** on the live server and in the local rehearsal. A refused bad release was tested in the rehearsal only |
-| 6. Cost and alerts | **Verified.** Prices checked against AWS on 21 December 2026; the budget has alerts at $8, $10 and a forecast above $10. The deployment should cost about $3 up to its end date |
+| 6. Cost and alerts | **Verified.** Prices checked against AWS on 21 December 2026; the budget has alerts at $8, $10 and a forecast above $10, and counts Lightsail only, because the AWS account is shared with another project. Delivery of the alert emails was not checked. The deployment should cost about $3 up to its end date |
 
 ## Not tested
 

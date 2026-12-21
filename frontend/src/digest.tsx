@@ -1442,7 +1442,9 @@ export default function Digest() {
                       {batch.mode === "demo"
                         ? "No LLM call was made for this sample."
                         : batch.cost_usd === null
-                          ? "Configure model-specific token rates to estimate cost. Missing usage stays unknown."
+                          ? batch.usage_complete
+                            ? "Configure model-specific token rates to estimate cost."
+                            : "An attempt reported no token counts, so the totals and cost stay unknown."
                           : batch.billing === "free-tier"
                             ? "Zero rate, because the operator confirmed the free tier. This is not a billing check."
                             : "Based on configured model rates, including retries. Not a provider invoice."}
